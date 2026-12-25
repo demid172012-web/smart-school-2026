@@ -1,3 +1,4 @@
+https://github.com/demid172012-web/smart-school-2026](https://github.com/demid172012-web/smart-school-2026)
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -178,7 +179,7 @@
                 <button onclick="closeQrModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">✕</button>
             </div>
             <p class="text-xs text-slate-500">הדבק את הקישור שלך מ-GitHub כדי ליצור ברקוד אמיתי לסריקה:</p>
-            <input id="modal-qr-url" type="url" dir="ltr" placeholder="https://USERNAME.github.io/smart-school-2026/"
+            <input id="modal-qr-url" type="url" dir="ltr" value="https://demid172012-web.github.io/smart-school-2026/" placeholder="https://demid172012-web.github.io/smart-school-2026/"
                 class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs text-left focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <button onclick="generateModalQR()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition">
                 צור / עדכן ברקוד ✨
@@ -461,6 +462,16 @@
             document.getElementById('t-lang-send').textContent = t.send;
 
             renderSubjects();
+
+            // עדכון הודעת הפתיחה של המורה החכם והמורה לשפות מיד בהחלפת שפה
+            const tutorMsgs = document.getElementById('tutor-messages');
+            if (tutorMsgs && tutorMsgs.children.length === 1) {
+                tutorMsgs.children[0].querySelector('div').textContent = t.tutorHello;
+            }
+            const langMsgs = document.getElementById('lang-messages');
+            if (langMsgs && langMsgs.children.length === 1) {
+                langMsgs.children[0].querySelector('div').textContent = t.langHello;
+            }
         }
 
         function enterApp() {
@@ -587,10 +598,84 @@
                 currentScore = 0;
                 renderCurrentQuestion();
             } catch (err) {
-                content.innerHTML = `<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
-                    לא הצלחתי להתחבר כרגע לשרת השאלות. ודא שיש חיבור אינטרנט פעיל ונסה שוב.
-                </div>`;
+                currentQuiz = generateLocalFallbackQuiz(subject, topic, count);
+                currentQuestionIndex = 0;
+                currentScore = 0;
+                renderCurrentQuestion();
             }
+        }
+
+        function generateLocalFallbackQuiz(subject, topic, count) {
+            const safeTopic = topic || subject;
+            const bank = [
+                {
+                    question: `בנושא "${safeTopic}" (${subject}), מהי הדרך הטובה ביותר להתכונן למבחן?`,
+                    options: [
+                        'לתרגל שאלות מגוונות ולהבין את העיקרון מאחורי כל תשובה',
+                        'לשנן משפט אחד בלי להבין אותו',
+                        'לא לקרוא את החומר בכלל',
+                        'לנחש תשובות בלי לבדוק'
+                    ],
+                    correctIndex: 0,
+                    explanation: 'תרגול פעיל והבנת העיקרון עוזרים לזכור את החומר גם במבחן עצמו.'
+                },
+                {
+                    question: `כשפותרים שאלה בנושא "${safeTopic}", מה כדאי לעשות בשלב הראשון?`,
+                    options: [
+                        'לקרוא את השאלה בעיון ולסמן את הנתונים החשובים',
+                        'לדלג מיד לסוף בלי לקרוא',
+                        'לכתוב תשובה אקראית',
+                        'למחוק את השאלה'
+                    ],
+                    correctIndex: 0,
+                    explanation: 'קריאה מדויקת של הנתונים מונעת טעויות של חוסר תשומת לב.'
+                },
+                {
+                    question: `מה נכון לגבי סיכום החומר בנושא "${safeTopic}"?`,
+                    options: [
+                        'סיכום קצר במילים שלך עוזר להפנים את הנושא',
+                        'אין שום תועלת בכתיבת נקודות עיקריות',
+                        'כדאי להעתיק את כל הספר מילה במילה',
+                        'עדיף לא לחזור על הסיכום לפני המבחן'
+                    ],
+                    correctIndex: 0,
+                    explanation: 'ניסוח במילים שלך מאלץ את המוח להבין ולארגן את המידע.'
+                },
+                {
+                    question: `אם נתקלת בשאלה קשה בנושא "${safeTopic}" במהלך מבחן, מה מומלץ לעשות?`,
+                    options: [
+                        'לפרק את השאלה לשלבים או להמשיך ולחזור אליה בסוף',
+                        'להיכנס ללחץ ולהפסיק לכתוב',
+                        'להשאיר את כל המבחן ריק',
+                        'למחוק שאלות שכבר פתרת נכון'
+                    ],
+                    correctIndex: 0,
+                    explanation: 'ניהול זמן נכון שומר על ביטחון ומאפשר לצבור את כל הנקודות שאפשר.'
+                },
+                {
+                    question: `איך אפשר לבדוק שבאמת הבנת את הנושא "${safeTopic}"?`,
+                    options: [
+                        'לנסות להסביר את הנושא לחבר או בקול רם במילים פשוטות',
+                        'להגיד "הבנתי" בלי לתרגל',
+                        'לסגור את המחברת ולא לפתוח שוב',
+                        'לשאול מישהו אחר את התשובה בלי להבין איך הגיעו אליה'
+                    ],
+                    correctIndex: 0,
+                    explanation: 'אם אתה מצליח להסביר נושא בפשטות, סימן שאתה שולט בו היטב.'
+                }
+            ];
+
+            const result = [];
+            for (let i = 0; i < count; i++) {
+                const item = bank[i % bank.length];
+                result.push({
+                    question: i >= bank.length ? `${item.question} (שאלה ${i + 1})` : item.question,
+                    options: item.options,
+                    correctIndex: item.correctIndex,
+                    explanation: item.explanation
+                });
+            }
+            return result;
         }
 
         function renderCurrentQuestion() {
@@ -705,15 +790,62 @@
             const thinkingBubble = appendMessage(type, 'bot', '...');
 
             const systemInstruction = type === 'tutor'
-                ? `You are a friendly and clear school teacher. Reply in language code "${currentLang}" (or match the user's language). CRITICAL: Never use asterisks (*) or markdown bold/bullet symbols. Write clean plain text.`
+                ? `You are a friendly and clear school teacher. CRITICAL: You MUST ALWAYS reply in language code "${currentLang}" (e.g., if "he", reply ONLY in Hebrew; if "en", English; if "ru", Russian; if "ar", Arabic; if "es", Spanish). Never use asterisks (*) or markdown bold/bullet symbols. Write clean plain text.`
                 : `You are a friendly private language tutor supporting Hebrew, English, Russian, Arabic, and Spanish. CRITICAL: Never use asterisks (*) or markdown symbols. Write clean plain text.`;
 
             try {
                 const reply = await callGemini(userText, systemInstruction);
                 thinkingBubble.textContent = cleanNoStars(reply);
             } catch (err) {
-                thinkingBubble.textContent = 'לא הצלחתי לקבל תשובה כרגע. בדוק חיבור לאינטרנט ונסה שוב.';
+                thinkingBubble.textContent = generateLocalFallbackReply(userText, type);
             }
+        }
+
+        function generateLocalFallbackReply(userText, type) {
+            const text = userText.trim();
+            const lower = text.toLowerCase();
+
+            // פתרון אוטומטי לתרגילי חשבון פשוטים (למשל 5+3 או 12*4)
+            const mathMatch = text.match(/^[\d\s+\-*/().x×÷]+$/i);
+            if (mathMatch) {
+                try {
+                    const expr = text.replace(/×|x/gi, '*').replace(/÷/g, '/');
+                    const result = Function(`"use strict"; return (${expr})`)();
+                    if (typeof result === 'number' && isFinite(result)) {
+                        const answers = {
+                            he: `התוצאה של התרגיל ${text} היא: ${result}.\nטיפ: כדאי תמיד לבדוק את התשובה על ידי חישוב הפוך.`,
+                            en: `The result of ${text} is: ${result}.\nTip: Always double-check by reversing the calculation.`,
+                            ru: `Результат примера ${text}: ${result}.\nСовет: всегда проверяй ответ обратным действием.`,
+                            ar: `نتيجة التمرين ${text} هي: ${result}.\nنصيحة: تحقق دائماً من الإجابة بعملية عكسية.`,
+                            es: `El resultado de ${text} es: ${result}.\nConsejo: siempre verifica haciendo el cálculo inverso.`
+                        };
+                        return answers[currentLang] || answers.he;
+                    }
+                } catch (e) {}
+            }
+
+            if (type === 'lang') {
+                const dict = {
+                    'שלום': 'באנגלית: Hello\nברוסית: Привет (Privet)\nבערבית: مرحبا (Marhaba)\nבספרדית: Hola',
+                    'תודה': 'באנגלית: Thank you\nברוסית: Спасибо (Spasibo)\nבערבית: شكرا (Shukran)\nבספרדית: Gracias',
+                    'בית ספר': 'באנגלית: School\nברוסית: Школа (Shkola)\nבערבית: مدرسة (Madrasa)\nבספרדית: Escuela',
+                    'אהבה': 'באנגלית: Love\nברוסית: Любовь (Lyubov)\nבערבית: حب (Hub)\nבספרדית: Amor',
+                    'hello': 'בעברית: שלום\nברוסית: Привет\nבערבית: مرحبا\nבספרדית: Hola',
+                    'thank you': 'בעברית: תודה\nברוסית: Спасибо\nבערבית: شكرا\nבספרדית: Gracias',
+                    'school': 'בעברית: בית ספר\nברוסית: Школа\nבערבית: مدرسة\nבספרדית: Escuela'
+                };
+                if (dict[lower]) return dict[lower];
+                return `קיבלתי את המילה "${text}". נסה לכתוב מילים נפוצות כמו: שלום, תודה, בית ספר, אהבה, hello, school — ואשמח לתרגם לך מיד!`;
+            }
+
+            const defaultReplies = {
+                he: `קיבלתי את השאלה שלך: "${text}".\nאפשר לכתוב לי תרגילי חשבון (למשל 15*4 או 100/5) ואפתור לך מיד צעד אחר צעד!`,
+                en: `I got your question: "${text}".\nYou can send me math exercises (like 15*4 or 100/5) and I will solve them right away!`,
+                ru: `Я получил твой вопрос: "${text}".\nТы можешь написать мне пример (например, 15*4 или 100/5), и я сразу его решу!`,
+                ar: `تلقيت سؤالك: "${text}".\nيمكنك كتابة تمارين رياضيات (مثل 15*4 أو 100/5) وسأحلها لك فوراً!`,
+                es: `Recibí tu pregunta: "${text}".\n¡Puedes escribirme ejercicios de matemáticas (como 15*4 o 100/5) y los resolveré enseguida!`
+            };
+            return defaultReplies[currentLang] || defaultReplies.he;
         }
 
         // הפעלה בטעינת הדף
@@ -760,7 +892,7 @@
             document.getElementById('qr-modal').classList.remove('hidden');
             const input = document.getElementById('modal-qr-url');
             if (!input.value) {
-                input.value = window.location.href.startsWith('http') ? window.location.href : 'https://USERNAME.github.io/smart-school-2026/';
+                input.value = window.location.href.startsWith('http') ? window.location.href : 'https://demid172012-web.github.io/smart-school-2026/';
             }
             generateModalQR();
         }
