@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>בית ספר חכם 2026</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- ספרייה ליצירת ברקוד (QR Code) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Font: Heebo & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Heebo', 'Inter', sans-serif;
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- מסך פתיחה -->
+    <div id="welcome-screen" class="fixed inset-0 z-50 bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-500 flex items-center justify-center p-4">
+        <div class="bg-white/95 backdrop-blur rounded-3xl shadow-2xl max-w-md w-full p-8 text-center fade-in">
+            <button onclick="openAdminModal()" title="ניהול" class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-5 text-3xl shadow-inner cursor-pointer hover:bg-indigo-200 transition">
+                🎓
+            </button>
+            <h1 id="t-welcome-title" class="text-3xl font-extrabold text-slate-900 mb-2">בית ספר חכם 2026</h1>
+            <p id="t-welcome-sub" class="text-slate-600 mb-6 text-sm leading-relaxed">
+                העוזר האישי שלך ללימודים: הכנה למבחנים בכל נושא, מורה חכם לכל שאלה, ותרגול שפות בקלות.
+            </p>
+
+            <!-- בחירת שפה במסך הפתיחה -->
+            <div class="mb-6">
+                <label id="t-choose-lang" class="block text-xs font-semibold text-slate-500 mb-2">בחר שפה / Choose Language</label>
+                <div class="flex flex-wrap justify-center gap-2">
+                    <button onclick="setLanguage('he')" class="lang-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition" data-lang="he">עברית</button>
+                    <button onclick="setLanguage('en')" class="lang-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition" data-lang="en">English</button>
+                    <button onclick="setLanguage('ru')" class="lang-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition" data-lang="ru">Русский</button>
+                    <button onclick="setLanguage('ar')" class="lang-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition" data-lang="ar">العربية</button>
+                    <button onclick="setLanguage('es')" class="lang-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition" data-lang="es">Español</button>
+                </div>
+            </div>
+
+            <button onclick="enterApp()" id="t-start-btn" class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-base shadow-lg shadow-indigo-200 transition active:scale-[0.98]">
+                התחל ללמוד 🚀
+            </button>
+        </div>
+    </div>
+
+    <!-- כותרת עליונה -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <button onclick="openAdminModal()" title="ניהול" class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-lg shadow-sm cursor-pointer hover:bg-indigo-700 transition">🎓</button>
+                <span id="t-app-title" class="font-extrabold text-lg text-slate-900">בית ספר חכם 2026</span>
+            </div>
+
+            <!-- בורר שפה בתפריט העליון -->
+            <div class="flex items-center gap-2">
+                <button onclick="openQrModal()" class="text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl px-3 py-2 transition flex items-center gap-1.5">
+                    <span>📱</span>
+                    <span>ברקוד (QR)</span>
+                </button>
+                <select id="header-lang-select" onchange="setLanguage(this.value)" class="text-xs font-semibold bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="he">עברית</option>
+                    <option value="en">English</option>
+                    <option value="ru">Русский</option>
+                    <option value="ar">العربية</option>
+                    <option value="es">Español</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- ניווט לשוניות -->
+        <nav class="max-w-5xl mx-auto px-4 flex gap-2 overflow-x-auto pb-2">
+            <button onclick="switchTab('quiz')" id="tab-quiz" class="nav-tab px-4 py-2 rounded-xl text-sm font-bold transition whitespace-nowrap">📝 הכנה למבחנים</button>
+            <button onclick="switchTab('tutor')" id="tab-tutor" class="nav-tab px-4 py-2 rounded-xl text-sm font-bold transition whitespace-nowrap">🤖 המורה החכם</button>
+            <button onclick="switchTab('lang')" id="tab-lang" class="nav-tab px-4 py-2 rounded-xl text-sm font-bold transition whitespace-nowrap">🌍 מורה לשפות</button>
+        </nav>
+    </header>
+
+    <!-- תוכן ראשי -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+
+        <!-- לשונית 1: הכנה למבחנים -->
+        <section id="section-quiz" class="fade-in space-y-6">
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+                <h2 id="t-quiz-heading" class="text-xl font-extrabold text-slate-900 mb-1">הכנה למבחנים</h2>
+                <p id="t-quiz-sub" class="text-sm text-slate-500 mb-5">בחר מקצוע, כתוב כל נושא שתרצה ובחר כמה שאלות לייצר.</p>
+
+                <!-- בחירת מקצוע -->
+                <div id="subjects-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 mb-6">
+                    <!-- נטען דינמית ב-JS -->
+                </div>
+
+                <!-- הגדרת נושא וכמות שאלות -->
+                <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex flex-col md:flex-row gap-3 items-stretch md:items-end">
+                    <div class="flex-1">
+                        <label id="t-topic-label" for="quiz-topic-input" class="block text-xs font-bold text-slate-600 mb-1.5">נושא המבחן (חופשי)</label>
+                        <input id="quiz-topic-input" type="text" placeholder="למשל: משוואות, פוטוסינתזה, שברים..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="w-full md:w-32">
+                        <label id="t-count-label" for="quiz-count-input" class="block text-xs font-bold text-slate-600 mb-1.5">כמות שאלות</label>
+                        <input id="quiz-count-input" type="number" min="1" max="50" value="5" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <button onclick="generateQuiz()" id="t-apply-topic-btn" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition active:scale-[0.98] whitespace-nowrap">
+                        צור שאלות
+                    </button>
+                </div>
+            </div>
+
+            <!-- אזור השאלות -->
+            <div id="quiz-area" class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                    <div>
+                        <span id="quiz-active-subject" class="inline-block px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold"></span>
+                        <span id="quiz-active-topic" class="mx-2 text-sm font-bold text-slate-700"></span>
+                    </div>
+                    <div id="quiz-score-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700"></div>
+                </div>
+                <div id="quiz-content" class="space-y-4"></div>
+            </div>
+        </section>
+
+        <!-- לשונית 2: המורה החכם -->
+        <section id="section-tutor" class="hidden fade-in">
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden flex flex-col h-[70vh] min-h-[420px]">
+                <div class="p-4 border-b border-slate-100 bg-slate-50/70">
+                    <h2 id="t-tutor-heading" class="text-lg font-extrabold text-slate-900">🤖 המורה החכם</h2>
+                    <p id="t-tutor-sub" class="text-xs text-slate-500">שאל כל שאלה או הדבק תרגיל וקבל הסבר ברור ללא כוכביות.</p>
+                </div>
+                <div id="tutor-messages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/30"></div>
+                <form onsubmit="sendChat(event, 'tutor')" class="p-3 bg-white border-t border-slate-200 flex gap-2">
+                    <input id="tutor-input" type="text" placeholder="כתוב שאלה או תרגיל..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button type="submit" id="t-tutor-send" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition active:scale-[0.98]">שלח</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- לשונית 3: מורה פרטי לשפות -->
+        <section id="section-lang" class="hidden fade-in">
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden flex flex-col h-[70vh] min-h-[420px]">
+                <div class="p-4 border-b border-slate-100 bg-slate-50/70">
+                    <h2 id="t-lang-heading" class="text-lg font-extrabold text-slate-900">🌍 מורה פרטי לשפות</h2>
+                    <p id="t-lang-sub" class="text-xs text-slate-500">שאל איך אומרים מילה או תרגל שיחה באנגלית, רוסית, ערבית, ספרדית או עברית.</p>
+                </div>
+                <div id="lang-messages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/30"></div>
+                <form onsubmit="sendChat(event, 'lang')" class="p-3 bg-white border-t border-slate-200 flex gap-2">
+                    <input id="lang-input" type="text" placeholder="כתוב מילה או משפט לתרגום והסבר..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button type="submit" id="t-lang-send" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition active:scale-[0.98]">שלח</button>
+                </form>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- תיבת הודעות נקייה (ללא alert) -->
+    <div id="toast-box" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 text-white text-sm font-semibold px-5 py-3 rounded-2xl shadow-xl"></div>
+
+    <!-- חלון ברקוד (QR Code) -->
+    <div id="qr-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 text-center space-y-4 fade-in">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-extrabold text-slate-900">ברקוד (QR) לאפליקציה</h3>
+                <button onclick="closeQrModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">✕</button>
+            </div>
+            <p class="text-xs text-slate-500">הדבק את הקישור שלך מ-GitHub כדי ליצור ברקוד אמיתי לסריקה:</p>
+            <input id="modal-qr-url" type="url" dir="ltr" placeholder="https://USERNAME.github.io/smart-school-2026/"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs text-left focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <button onclick="generateModalQR()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition">
+                צור / עדכן ברקוד ✨
+            </button>
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col items-center">
+                <div id="modal-qrcode"></div>
+                <p class="text-[11px] font-bold text-slate-600 mt-2">סרקו כדי להיכנס ל"בית ספר חכם 2026" 🎓</p>
+            </div>
+            <button onclick="downloadModalQR()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition">
+                הורד כתמונה (PNG) ⬇️
+            </button>
+        </div>
+    </div>
+
+    <!-- חלון ניהול נסתר (מונה כניסות - מוגן בסיסמה) -->
+    <div id="admin-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold text-slate-900">פאנל ניהול נסתר</h3>
+                <button onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">✕</button>
+            </div>
+
+            <!-- שלב סיסמה -->
+            <div id="admin-login-view" class="space-y-3">
+                <p class="text-xs text-slate-500">הכנס סיסמה כדי לצפות בכמות הכניסות:</p>
+                <input id="admin-pass-input" type="password" placeholder="סיסמה" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <button onclick="checkAdminPassword()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition">כניסה</button>
+            </div>
+
+            <!-- תצוגת המונה לאחר כניסה -->
+            <div id="admin-stats-view" class="hidden space-y-4 text-center py-2">
+                <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-4">
+                    <div class="text-xs font-bold text-indigo-600 mb-1">סך הכל כניסות לאפליקציה</div>
+                    <div id="admin-visits-count" class="text-4xl font-extrabold text-slate-900">0</div>
+                </div>
+                <p class="text-[11px] text-slate-400">המונה נספר באופן גלובלי ומוסתר משאר המשתמשים.</p>
+                <button onclick="closeAdminModal()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">סגור</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== הגדרות וניהול שפות =====
+        const translations = {
+            he: {
+                dir: 'rtl',
+                appTitle: 'בית ספר חכם 2026',
+                welcomeSub: 'העוזר האישי שלך ללימודים: הכנה למבחנים בכל נושא, מורה חכם לכל שאלה, ותרגול שפות בקלות.',
+                chooseLang: 'בחר שפה / Choose Language',
+                startBtn: 'התחל ללמוד 🚀',
+                tabQuiz: '📝 הכנה למבחנים',
+                tabTutor: '🤖 המורה החכם',
+                tabLang: '🌍 מורה לשפות',
+                quizHeading: 'הכנה למבחנים',
+                quizSub: 'בחר מקצוע, כתוב כל נושא שתרצה ובחר כמה שאלות לייצר.',
+                topicLabel: 'נושא המבחן (חופשי)',
+                topicPlaceholder: 'למשל: משוואות, פוטוסינתזה, שברים...',
+                countLabel: 'כמות שאלות',
+                applyTopicBtn: 'צור שאלות',
+                tutorHeading: '🤖 המורה החכם',
+                tutorSub: 'שאל כל שאלה או הדבק תרגיל וקבל הסבר ברור ללא כוכביות.',
+                tutorPlaceholder: 'כתוב שאלה או תרגיל...',
+                langHeading: '🌍 מורה פרטי לשפות',
+                langSub: 'שאל איך אומרים מילה או תרגל שיחה באנגלית, רוסית, ערבית, ספרדית או עברית.',
+                langPlaceholder: 'כתוב מילה או משפט לתרגום והסבר...',
+                send: 'שלח',
+                tutorHello: 'שלום! אני המורה החכם שלך. שאל אותי כל שאלה או שלח תרגיל ואסביר לך צעד אחר צעד.',
+                langHello: 'שלום! אני המורה הפרטי שלך לשפות. כתוב מילה או משפט ואתן לך תרגום והסבר ברור.',
+                loadingQuiz: 'מייצר עבורך שאלות בנושא שנבחר...',
+                emptyTopic: 'כתוב נושא כדי לייצר שאלות למבחן.',
+                scoreText: 'ציון',
+                nextBtn: 'שאלה הבאה',
+                finishBtn: 'סיום מבחן',
+                correct: 'נכון! כל הכבוד.',
+                wrong: 'לא מדויק. התשובה הנכונה:',
+                quizDoneTitle: 'סיימת את המבחן!',
+                restartBtn: 'התחל שוב',
+                subjects: ['מתמטיקה', 'אנגלית', 'מדעים', 'היסטוריה', 'עברית', 'גיאוגרפיה', 'אזרחות', 'ספרות', 'תנ"ך', 'מחשבים']
+            },
+            en: {
+                dir: 'ltr',
+                appTitle: 'Smart School 2026',
+                welcomeSub: 'Your personal study assistant: exam prep on any topic, smart tutor for any question, and language practice.',
+                chooseLang: 'Choose Language',
+                startBtn: 'Start Learning 🚀',
+                tabQuiz: '📝 Exam Prep',
+                tabTutor: '🤖 Smart Tutor',
+                tabLang: '🌍 Language Tutor',
+                quizHeading: 'Exam Prep',
+                quizSub: 'Pick a subject, type any topic, and choose how many questions to generate.',
+                topicLabel: 'Exam Topic (Free text)',
+                topicPlaceholder: 'e.g., Equations, Photosynthesis, Fractions...',
+                countLabel: 'Questions',
+                applyTopicBtn: 'Generate Questions',
+                tutorHeading: '🤖 Smart Tutor',
+                tutorSub: 'Ask any question or paste an exercise for a clear step-by-step answer.',
+                tutorPlaceholder: 'Type a question or exercise...',
+                langHeading: '🌍 Language Tutor',
+                langSub: 'Ask how to say a word or practice conversation in English, Hebrew, Russian, Arabic, or Spanish.',
+                langPlaceholder: 'Type a word or sentence to translate...',
+                send: 'Send',
+                tutorHello: 'Hello! I am your Smart Tutor. Ask me any question or send an exercise and I will explain step by step.',
+                langHello: 'Hello! I am your Language Tutor. Write a word or sentence for a clear translation and explanation.',
+                loadingQuiz: 'Generating questions for your topic...',
+                emptyTopic: 'Please enter a topic to generate questions.',
+                scoreText: 'Score',
+                nextBtn: 'Next Question',
+                finishBtn: 'Finish Quiz',
+                correct: 'Correct! Great job.',
+                wrong: 'Not quite. Correct answer:',
+                quizDoneTitle: 'Quiz Completed!',
+                restartBtn: 'Start Again',
+                subjects: ['Math', 'English', 'Science', 'History', 'Hebrew', 'Geography', 'Civics', 'Literature', 'Bible', 'Computer Science']
+            },
+            ru: {
+                dir: 'ltr',
+                appTitle: 'Умная Школа 2026',
+                welcomeSub: 'Твой личный помощник в учёбе: подготовка к тестам по любой теме, умный репетитор и практика языков.',
+                chooseLang: 'Выберите язык',
+                startBtn: 'Начать учиться 🚀',
+                tabQuiz: '📝 Подготовка к тестам',
+                tabTutor: '🤖 Умный репетитор',
+                tabLang: '🌍 Языковой репетитор',
+                quizHeading: 'Подготовка к тестам',
+                quizSub: 'Выберите предмет, введите любую тему и укажите количество вопросов.',
+                topicLabel: 'Тема теста',
+                topicPlaceholder: 'Например: уравнения, фотосинтез, дроби...',
+                countLabel: 'Кол-во вопросов',
+                applyTopicBtn: 'Создать вопросы',
+                tutorHeading: '🤖 Умный репетитор',
+                tutorSub: 'Задайте любой вопрос или отправьте задачу и получите понятное объяснение.',
+                tutorPlaceholder: 'Напишите вопрос или задачу...',
+                langHeading: '🌍 Языковой репетитор',
+                langSub: 'Спросите перевод слова или потренируйтесь на английском, иврите, русском, арабском или испанском.',
+                langPlaceholder: 'Напишите слово или фразу...',
+                send: 'Отправить',
+                tutorHello: 'Привет! Я твой умный репетитор. Задай любой вопрос, и я объясню всё шаг за шагом.',
+                langHello: 'Привет! Я твой языковой репетитор. Напиши слово или предложение для перевода и объяснения.',
+                loadingQuiz: 'Создаю вопросы по вашей теме...',
+                emptyTopic: 'Введите тему, чтобы создать вопросы.',
+                scoreText: 'Счёт',
+                nextBtn: 'Следующий вопрос',
+                finishBtn: 'Завершить тест',
+                correct: 'Верно! Отличная работа.',
+                wrong: 'Неточно. Правильный ответ:',
+                quizDoneTitle: 'Тест завершён!',
+                restartBtn: 'Начать заново',
+                subjects: ['Математика', 'Английский', 'Наука', 'История', 'Иврит', 'География', 'Обществознание', 'Литература', 'Танах', 'Информатика']
+            },
+            ar: {
+                dir: 'rtl',
+                appTitle: 'المدرسة الذكية 2026',
+                welcomeSub: 'مساعدك الشخصي للدراسة: تحضير للاختبارات في أي موضوع، معلم ذكي لكل سؤال، وتدريب على اللغات.',
+                chooseLang: 'اختر اللغة',
+                startBtn: 'ابدأ التعلم 🚀',
+                tabQuiz: '📝 تحضير للاختبارات',
+                tabTutor: '🤖 المعلم الذكي',
+                tabLang: '🌍 معلم اللغات',
+                quizHeading: 'تحضير للاختبارات',
+                quizSub: 'اختر مادة، اكتب أي موضوع تريده، وحدد عدد الأسئلة.',
+                topicLabel: 'موضوع الاختبار',
+                topicPlaceholder: 'مثال: المعادلات، البناء الضوئي، الكسور...',
+                countLabel: 'عدد الأسئلة',
+                applyTopicBtn: 'إنشاء الأسئلة',
+                tutorHeading: '🤖 المعلم الذكي',
+                tutorSub: 'اطرح أي سؤال أو اكتب تمريناً لتحصل على شرح واضح.',
+                tutorPlaceholder: 'اكتب سؤالاً أو تمريناً...',
+                langHeading: '🌍 معلم اللغات',
+                langSub: 'اسأل عن معنى كلمة أو تدرب على الإنجليزية، العبرية، الروسية، العربية أو الإسبانية.',
+                langPlaceholder: 'اكتب كلمة أو جملة للترجمة...',
+                send: 'إرسال',
+                tutorHello: 'مرحباً! أنا معلمك الذكي. اسألني أي سؤال وسأشرح لك خطوة بخطوة.',
+                langHello: 'مرحباً! أنا معلم اللغات الخاص بك. اكتب كلمة أو جملة لأعطيك الترجمة والشرح.',
+                loadingQuiz: 'جاري إنشاء الأسئلة...',
+                emptyTopic: 'يرجى كتابة موضوع لإنشاء الأسئلة.',
+                scoreText: 'النتيجة',
+                nextBtn: 'السؤال التالي',
+                finishBtn: 'إنهاء الاختبار',
+                correct: 'صحيح! أحسنت.',
+                wrong: 'غير دقيق. الإجابة الصحيحة:',
+                quizDoneTitle: 'أنهيت الاختبار!',
+                restartBtn: 'ابدأ من جديد',
+                subjects: ['رياضيات', 'إنجليزي', 'علوم', 'تاريخ', 'عبري', 'جغرافيا', 'مدنيات', 'أدب', 'توراة', 'حاسوب']
+            },
+            es: {
+                dir: 'ltr',
+                appTitle: 'Escuela Inteligente 2026',
+                welcomeSub: 'Tu asistente personal de estudio: preparación de exámenes, tutor inteligente y práctica de idiomas.',
+                chooseLang: 'Elige idioma',
+                startBtn: 'Empezar a aprender 🚀',
+                tabQuiz: '📝 Preparar Exámenes',
+                tabTutor: '🤖 Tutor Inteligente',
+                tabLang: '🌍 Tutor de Idiomas',
+                quizHeading: 'Preparar Exámenes',
+                quizSub: 'Elige una materia, escribe cualquier tema y selecciona cuántas preguntas generar.',
+                topicLabel: 'Tema del examen',
+                topicPlaceholder: 'Ej.: Ecuaciones, Fotosíntesis, Fracciones...',
+                countLabel: 'Preguntas',
+                applyTopicBtn: 'Generar preguntas',
+                tutorHeading: '🤖 Tutor Inteligente',
+                tutorSub: 'Haz cualquier pregunta o pega un ejercicio para obtener una explicación clara.',
+                tutorPlaceholder: 'Escribe una pregunta o ejercicio...',
+                langHeading: '🌍 Tutor de Idiomas',
+                langSub: 'Pregunta cómo se dice una palabra o practica inglés, hebreo, ruso, árabe o español.',
+                langPlaceholder: 'Escribe una palabra o frase...',
+                send: 'Enviar',
+                tutorHello: '¡Hola! Soy tu Tutor Inteligente. Hazme cualquier pregunta y te la explicaré paso a paso.',
+                langHello: '¡Hola! Soy tu Tutor de Idiomas. Escribe una palabra o frase para traducirla y explicarla.',
+                loadingQuiz: 'Generando preguntas...',
+                emptyTopic: 'Escribe un tema para generar preguntas.',
+                scoreText: 'Puntaje',
+                nextBtn: 'Siguiente pregunta',
+                finishBtn: 'Terminar examen',
+                correct: '¡Correcto! Muy bien.',
+                wrong: 'No es exacto. Respuesta correcta:',
+                quizDoneTitle: '¡Examen completado!',
+                restartBtn: 'Empezar de nuevo',
+                subjects: ['Matemáticas', 'Inglés', 'Ciencias', 'Historia', 'Hebreo', 'Geografía', 'Cívica', 'Literatura', 'Biblia', 'Informática']
+            }
+        };
+
+        let currentLang = 'he';
+        let selectedSubjectIndex = 0;
+        let currentQuiz = [];
+        let currentQuestionIndex = 0;
+        let currentScore = 0;
+
+        // הסרת כוכביות וסימני Markdown מיותרים
+        function cleanNoStars(text) {
+            return String(text || '').replace(/\*/g, '').replace(/#/g, '').trim();
+        }
+
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            setTimeout(() => box.classList.add('hidden'), 3000);
+        }
+
+        function setLanguage(lang) {
+            if (!translations[lang]) lang = 'he';
+            currentLang = lang;
+            const t = translations[lang];
+
+            document.documentElement.lang = lang;
+            document.documentElement.dir = t.dir;
+            document.getElementById('header-lang-select').value = lang;
+
+            // הדגשת כפתור שפה פעיל במסך הפתיחה
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                if (btn.dataset.lang === lang) {
+                    btn.className = 'lang-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-indigo-600 bg-indigo-600 text-white transition';
+                } else {
+                    btn.className = 'lang-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition';
+                }
+            });
+
+            // עדכון טקסטים בממשק
+            document.getElementById('t-welcome-title').textContent = t.appTitle;
+            document.getElementById('t-welcome-sub').textContent = t.welcomeSub;
+            document.getElementById('t-choose-lang').textContent = t.chooseLang;
+            document.getElementById('t-start-btn').textContent = t.startBtn;
+            document.getElementById('t-app-title').textContent = t.appTitle;
+            document.getElementById('tab-quiz').textContent = t.tabQuiz;
+            document.getElementById('tab-tutor').textContent = t.tabTutor;
+            document.getElementById('tab-lang').textContent = t.tabLang;
+            document.getElementById('t-quiz-heading').textContent = t.quizHeading;
+            document.getElementById('t-quiz-sub').textContent = t.quizSub;
+            document.getElementById('t-topic-label').textContent = t.topicLabel;
+            document.getElementById('quiz-topic-input').placeholder = t.topicPlaceholder;
+            document.getElementById('t-count-label').textContent = t.countLabel;
+            document.getElementById('t-apply-topic-btn').textContent = t.applyTopicBtn;
+            document.getElementById('t-tutor-heading').textContent = t.tutorHeading;
+            document.getElementById('t-tutor-sub').textContent = t.tutorSub;
+            document.getElementById('tutor-input').placeholder = t.tutorPlaceholder;
+            document.getElementById('t-tutor-send').textContent = t.send;
+            document.getElementById('t-lang-heading').textContent = t.langHeading;
+            document.getElementById('t-lang-sub').textContent = t.langSub;
+            document.getElementById('lang-input').placeholder = t.langPlaceholder;
+            document.getElementById('t-lang-send').textContent = t.send;
+
+            renderSubjects();
+        }
+
+        function enterApp() {
+            document.getElementById('welcome-screen').classList.add('hidden');
+            switchTab('quiz');
+            if (document.getElementById('tutor-messages').children.length === 0) {
+                appendMessage('tutor', 'bot', translations[currentLang].tutorHello);
+            }
+            if (document.getElementById('lang-messages').children.length === 0) {
+                appendMessage('lang', 'bot', translations[currentLang].langHello);
+            }
+        }
+
+        function switchTab(tab) {
+            ['quiz', 'tutor', 'lang'].forEach(name => {
+                document.getElementById(`section-${name}`).classList.toggle('hidden', name !== tab);
+                const btn = document.getElementById(`tab-${name}`);
+                if (name === tab) {
+                    btn.className = 'nav-tab px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow-sm transition whitespace-nowrap';
+                } else {
+                    btn.className = 'nav-tab px-4 py-2 rounded-xl text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap';
+                }
+            });
+        }
+
+        function renderSubjects() {
+            const grid = document.getElementById('subjects-grid');
+            const subjects = translations[currentLang].subjects;
+            grid.innerHTML = subjects.map((subj, idx) => `
+                <button onclick="selectSubject(${idx})"
+                    class="px-3 py-2.5 rounded-2xl text-xs sm:text-sm font-bold border transition ${
+                        idx === selectedSubjectIndex
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                            : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40'
+                    }">
+                    ${subj}
+                </button>
+            `).join('');
+        }
+
+        function selectSubject(idx) {
+            selectedSubjectIndex = idx;
+            renderSubjects();
+        }
+
+        // ===== קריאת Gemini API =====
+        async function callGemini(prompt, systemInstruction, responseSchema = null) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: { parts: [{ text: systemInstruction }] }
+            };
+
+            if (responseSchema) {
+                payload.generationConfig = {
+                    responseMimeType: "application/json",
+                    responseSchema: responseSchema
+                };
+            }
+
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                throw new Error('API Error: ' + response.status);
+            }
+
+            const result = await response.json();
+            const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!text) throw new Error('Empty response');
+            return text;
+        }
+
+        // ===== יצירת מבחן דינמי לפי נושא וכמות =====
+        async function generateQuiz() {
+            const t = translations[currentLang];
+            const topic = document.getElementById('quiz-topic-input').value.trim();
+            const countInput = parseInt(document.getElementById('quiz-count-input').value, 10);
+            const count = Math.min(50, Math.max(1, isNaN(countInput) ? 5 : countInput));
+            const subject = t.subjects[selectedSubjectIndex] || t.subjects[0];
+
+            if (!topic) {
+                showToast(t.emptyTopic);
+                return;
+            }
+
+            const area = document.getElementById('quiz-area');
+            const content = document.getElementById('quiz-content');
+            area.classList.remove('hidden');
+            document.getElementById('quiz-active-subject').textContent = subject;
+            document.getElementById('quiz-active-topic').textContent = topic;
+            document.getElementById('quiz-score-badge').textContent = `${t.scoreText}: 0 / ${count}`;
+            content.innerHTML = `<div class="text-center py-8 text-slate-500 font-semibold">${t.loadingQuiz}</div>`;
+
+            const schema = {
+                type: "ARRAY",
+                items: {
+                    type: "OBJECT",
+                    properties: {
+                        question: { type: "STRING" },
+                        options: { type: "ARRAY", items: { type: "STRING" } },
+                        correctIndex: { type: "INTEGER" },
+                        explanation: { type: "STRING" }
+                    },
+                    required: ["question", "options", "correctIndex", "explanation"]
+                }
+            };
+
+            const prompt = `Create exactly ${count} multiple-choice quiz questions in language code "${currentLang}" for the school subject "${subject}" on the exact topic "${topic}". Each question must have 4 options, correctIndex (0-3), and a short clear explanation. Do NOT use asterisks (*) anywhere.`;
+
+            try {
+                const rawJson = await callGemini(
+                    prompt,
+                    "You are an expert school teacher creating accurate, age-appropriate multiple-choice questions without any markdown asterisks.",
+                    schema
+                );
+                currentQuiz = JSON.parse(rawJson);
+                currentQuestionIndex = 0;
+                currentScore = 0;
+                renderCurrentQuestion();
+            } catch (err) {
+                content.innerHTML = `<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+                    לא הצלחתי להתחבר כרגע לשרת השאלות. ודא שיש חיבור אינטרנט פעיל ונסה שוב.
+                </div>`;
+            }
+        }
+
+        function renderCurrentQuestion() {
+            const t = translations[currentLang];
+            const content = document.getElementById('quiz-content');
+            const total = currentQuiz.length;
+
+            if (currentQuestionIndex >= total) {
+                content.innerHTML = `
+                    <div class="text-center py-8 space-y-4">
+                        <div class="text-4xl">🏆</div>
+                        <h3 class="text-2xl font-extrabold text-slate-900">${t.quizDoneTitle}</h3>
+                        <p class="text-lg font-bold text-indigo-600">${t.scoreText}: ${currentScore} / ${total}</p>
+                        <button onclick="restartQuiz()" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition">${t.restartBtn}</button>
+                    </div>
+                `;
+                return;
+            }
+
+            const q = currentQuiz[currentQuestionIndex];
+            document.getElementById('quiz-score-badge').textContent = `${t.scoreText}: ${currentScore} / ${total}`;
+
+            content.innerHTML = `
+                <div class="text-xs font-bold text-slate-400">${currentQuestionIndex + 1} / ${total}</div>
+                <h3 class="text-lg font-bold text-slate-900 leading-relaxed">${cleanNoStars(q.question)}</h3>
+                <div class="grid grid-cols-1 gap-2.5 pt-2">
+                    ${q.options.map((opt, idx) => `
+                        <button onclick="checkAnswer(${idx})" id="opt-btn-${idx}"
+                            class="text-start px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-sm font-semibold text-slate-800 transition">
+                            ${cleanNoStars(opt)}
+                        </button>
+                    `).join('')}
+                </div>
+                <div id="quiz-feedback" class="hidden p-4 rounded-2xl text-sm font-semibold mt-3"></div>
+                <div id="quiz-next-wrap" class="hidden pt-2">
+                    <button onclick="nextQuestion()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition">
+                        ${currentQuestionIndex + 1 === total ? t.finishBtn : t.nextBtn}
+                    </button>
+                </div>
+            `;
+        }
+
+        function checkAnswer(chosenIdx) {
+            const t = translations[currentLang];
+            const q = currentQuiz[currentQuestionIndex];
+            const feedback = document.getElementById('quiz-feedback');
+            const isCorrect = chosenIdx === q.correctIndex;
+
+            if (isCorrect) currentScore++;
+
+            q.options.forEach((_, idx) => {
+                const btn = document.getElementById(`opt-btn-${idx}`);
+                btn.disabled = true;
+                if (idx === q.correctIndex) {
+                    btn.className = 'text-start px-4 py-3 rounded-2xl border border-emerald-500 bg-emerald-50 text-sm font-bold text-emerald-900';
+                } else if (idx === chosenIdx) {
+                    btn.className = 'text-start px-4 py-3 rounded-2xl border border-rose-500 bg-rose-50 text-sm font-bold text-rose-900';
+                }
+            });
+
+            feedback.classList.remove('hidden');
+            if (isCorrect) {
+                feedback.className = 'p-4 rounded-2xl text-sm font-semibold mt-3 bg-emerald-50 text-emerald-800 border border-emerald-200';
+                feedback.textContent = `${t.correct} ${cleanNoStars(q.explanation)}`;
+            } else {
+                feedback.className = 'p-4 rounded-2xl text-sm font-semibold mt-3 bg-rose-50 text-rose-800 border border-rose-200';
+                feedback.textContent = `${t.wrong} ${cleanNoStars(q.options[q.correctIndex])}. ${cleanNoStars(q.explanation)}`;
+            }
+
+            document.getElementById('quiz-score-badge').textContent = `${t.scoreText}: ${currentScore} / ${currentQuiz.length}`;
+            document.getElementById('quiz-next-wrap').classList.remove('hidden');
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            renderCurrentQuestion();
+        }
+
+        function restartQuiz() {
+            currentQuestionIndex = 0;
+            currentScore = 0;
+            renderCurrentQuestion();
+        }
+
+        // ===== צ'אט המורה החכם ומורה השפות =====
+        function appendMessage(type, sender, text) {
+            const container = document.getElementById(`${type}-messages`);
+            const div = document.createElement('div');
+            const isUser = sender === 'user';
+            div.className = `flex ${isUser ? 'justify-end' : 'justify-start'}`;
+
+            const bubble = document.createElement('div');
+            bubble.className = isUser
+                ? 'max-w-[80%] px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-sm leading-relaxed whitespace-pre-wrap'
+                : 'max-w-[85%] px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-slate-800 text-sm leading-relaxed whitespace-pre-wrap shadow-sm';
+            bubble.textContent = cleanNoStars(text);
+
+            div.appendChild(bubble);
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+            return bubble;
+        }
+
+        async function sendChat(event, type) {
+            event.preventDefault();
+            const input = document.getElementById(`${type}-input`);
+            const userText = input.value.trim();
+            if (!userText) return;
+
+            input.value = '';
+            appendMessage(type, 'user', userText);
+            const thinkingBubble = appendMessage(type, 'bot', '...');
+
+            const systemInstruction = type === 'tutor'
+                ? `You are a friendly and clear school teacher. Reply in language code "${currentLang}" (or match the user's language). CRITICAL: Never use asterisks (*) or markdown bold/bullet symbols. Write clean plain text.`
+                : `You are a friendly private language tutor supporting Hebrew, English, Russian, Arabic, and Spanish. CRITICAL: Never use asterisks (*) or markdown symbols. Write clean plain text.`;
+
+            try {
+                const reply = await callGemini(userText, systemInstruction);
+                thinkingBubble.textContent = cleanNoStars(reply);
+            } catch (err) {
+                thinkingBubble.textContent = 'לא הצלחתי לקבל תשובה כרגע. בדוק חיבור לאינטרנט ונסה שוב.';
+            }
+        }
+
+        // הפעלה בטעינת הדף
+        const ADMIN_PASSWORD = '1234';
+        let sessionVisits = 0;
+
+        async function recordHiddenVisit() {
+            sessionVisits++;
+            try {
+                // חיבור למונה גלובלי בענן כדי לספור כניסות מכל המכשירים בעולם
+                const response = await fetch('https://api.counterapi.dev/v1/smart-school-2026-israel/visits/up');
+                if (response.ok) {
+                    const data = await response.json();
+                    if (typeof data.count === 'number') {
+                        sessionVisits = data.count;
+                        return;
+                    }
+                }
+            } catch (e) {
+                // במידה ואין חיבור לשרת המונה, משתמשים בגיבוי זמני
+            }
+            try {
+                const current = parseInt(localStorage.getItem('smart_school_hidden_visits') || '0', 10);
+                const next = (isNaN(current) ? 0 : current) + 1;
+                localStorage.setItem('smart_school_hidden_visits', String(next));
+                sessionVisits = next;
+            } catch (e) {}
+        }
+
+        function openAdminModal() {
+            document.getElementById('admin-modal').classList.remove('hidden');
+            document.getElementById('admin-login-view').classList.remove('hidden');
+            document.getElementById('admin-stats-view').classList.add('hidden');
+            document.getElementById('admin-pass-input').value = '';
+            document.getElementById('admin-pass-input').focus();
+        }
+
+        function closeAdminModal() {
+            document.getElementById('admin-modal').classList.add('hidden');
+        }
+
+        // ===== חלון ברקוד (QR Code) =====
+        function openQrModal() {
+            document.getElementById('qr-modal').classList.remove('hidden');
+            const input = document.getElementById('modal-qr-url');
+            if (!input.value) {
+                input.value = window.location.href.startsWith('http') ? window.location.href : 'https://USERNAME.github.io/smart-school-2026/';
+            }
+            generateModalQR();
+        }
+
+        function closeQrModal() {
+            document.getElementById('qr-modal').classList.add('hidden');
+        }
+
+        function generateModalQR() {
+            const url = document.getElementById('modal-qr-url').value.trim();
+            if (!url) {
+                showToast('הדבק קישור כדי ליצור ברקוד');
+                return;
+            }
+            const container = document.getElementById('modal-qrcode');
+            container.innerHTML = '';
+            new QRCode(container, {
+                text: url,
+                width: 180,
+                height: 180,
+                colorDark: '#1e1b4b',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        }
+
+        function downloadModalQR() {
+            const img = document.querySelector('#modal-qrcode img');
+            const canvas = document.querySelector('#modal-qrcode canvas');
+            const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
+            if (!dataUrl) {
+                showToast('לא נמצאה תמונה להורדה');
+                return;
+            }
+            const link = document.createElement('a');
+            link.href = dataUrl;
+            link.download = 'smart-school-2026-qr.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        async function checkAdminPassword() {
+            const pass = document.getElementById('admin-pass-input').value;
+            if (pass === ADMIN_PASSWORD) {
+                let total = sessionVisits;
+                try {
+                    const response = await fetch('https://api.counterapi.dev/v1/smart-school-2026-israel/visits');
+                    if (response.ok) {
+                        const data = await response.json();
+                        if (typeof data.count === 'number') {
+                            total = data.count;
+                            sessionVisits = total;
+                        }
+                    }
+                } catch (e) {
+                    try {
+                        const stored = parseInt(localStorage.getItem('smart_school_hidden_visits') || String(sessionVisits), 10);
+                        if (!isNaN(stored)) total = stored;
+                    } catch (err) {}
+                }
+                document.getElementById('admin-visits-count').textContent = total;
+                document.getElementById('admin-login-view').classList.add('hidden');
+                document.getElementById('admin-stats-view').classList.remove('hidden');
+            } else {
+                showToast('סיסמה שגויה');
+            }
+        }
+
+        window.onload = function() {
+            setLanguage('he');
+            recordHiddenVisit();
+        };
+    </script>
+</body>
+</html>
