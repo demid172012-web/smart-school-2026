@@ -815,7 +815,7 @@
         }
 
         // ===== צ'אט המורה החכם ומורה השפות =====
-        function appendMessage(type, sender, text) {
+        function appendMessage(type, sender, text, searchQuery = '') {
             const container = document.getElementById(`${type}-messages`);
             const div = document.createElement('div');
             const isUser = sender === 'user';
@@ -824,13 +824,63 @@
             const bubble = document.createElement('div');
             bubble.className = isUser
                 ? 'max-w-[80%] px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-sm leading-relaxed whitespace-pre-wrap'
-                : 'max-w-[85%] px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-slate-800 text-sm leading-relaxed whitespace-pre-wrap shadow-sm';
-            bubble.textContent = cleanNoStars(text);
+                : 'max-w-[85%] px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-slate-800 text-sm leading-relaxed whitespace-pre-wrap shadow-sm space-y-2';
+
+            const textEl = document.createElement('div');
+            textEl.textContent = cleanNoStars(text);
+            bubble.appendChild(textEl);
+
+            // הוספת כפתורי חיפוש מהירים ב-Google (וב-Google Translate במורה לשפות)
+            if (!isUser && searchQuery) {
+                bubble.appendChild(createGoogleLinks(searchQuery, type));
+            }
 
             div.appendChild(bubble);
             container.appendChild(div);
             container.scrollTop = container.scrollHeight;
-            return bubble;
+            return { bubble, textEl };
+        }
+
+        function createGoogleLinks(query, type) {
+            const linksWrap = document.createElement('div');
+            linksWrap.className = 'flex flex-wrap gap-2 pt-2 border-t border-slate-100';
+
+            const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+            const googleLabels = {
+                he: '🔎 חפש בגוגל',
+                en: '🔎 Search Google',
+                ru: '🔎 Искать в Google',
+                ar: '🔎 ابحث في جوجל',
+                es: '🔎 Buscar en Google'
+            };
+
+            const gLink = document.createElement('a');
+            gLink.href = googleUrl;
+            gLink.target = '_blank';
+            gLink.rel = 'noopener noreferrer';
+            gLink.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition';
+            gLink.textContent = googleLabels[currentLang] || googleLabels.he;
+            linksWrap.appendChild(gLink);
+
+            if (type === 'lang') {
+                const translateUrl = `https://translate.google.com/?sl=auto&tl=${encodeURIComponent(currentLang)}&text=${encodeURIComponent(query)}&op=translate`;
+                const trLabels = {
+                    he: '🌐 פתח ב-Google Translate',
+                    en: '🌐 Open Google Translate',
+                    ru: '🌐 Google Переводчик',
+                    ar: '🌐 ترجمة جوجل',
+                    es: '🌐 Google Traductor'
+                };
+                const tLink = document.createElement('a');
+                tLink.href = translateUrl;
+                tLink.target = '_blank';
+                tLink.rel = 'noopener noreferrer';
+                tLink.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition';
+                tLink.textContent = trLabels[currentLang] || trLabels.he;
+                linksWrap.appendChild(tLink);
+            }
+
+            return linksWrap;
         }
 
         async function sendChat(event, type) {
@@ -848,7 +898,7 @@
                 ar: 'أفكر...',
                 es: 'Pensando...'
             };
-            const thinkingBubble = appendMessage(type, 'bot', thinkingTexts[currentLang] || thinkingTexts.he);
+            const { bubble, textEl } = appendMessage(type, 'bot', thinkingTexts[currentLang] || thinkingTexts.he);
             const container = document.getElementById(`${type}-messages`);
 
             chatHistories[type].push({ role: 'user', parts: [{ text: userText }] });
@@ -863,13 +913,16 @@
             try {
                 const reply = await callGemini(historyToSend, systemInstruction);
                 const cleanReply = cleanNoStars(reply);
-                thinkingBubble.textContent = cleanReply;
+                textEl.textContent = cleanReply;
                 chatHistories[type].push({ role: 'model', parts: [{ text: cleanReply }] });
             } catch (err) {
                 const fallbackReply = cleanNoStars(generateLocalFallbackReply(userText, type));
-                thinkingBubble.textContent = fallbackReply;
+                textEl.textContent = fallbackReply;
                 chatHistories[type].pop();
             }
+
+            // הוספת קישורים ישירים לחיפוש התשובה בגוגל / Google Translate
+            bubble.appendChild(createGoogleLinks(userText, type));
             if (container) container.scrollTop = container.scrollHeight;
         }
 
