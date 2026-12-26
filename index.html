@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -406,6 +405,7 @@
         let currentQuiz = [];
         let currentQuestionIndex = 0;
         let currentScore = 0;
+        const chatHistories = { tutor: [], lang: [] };
 
         // הסרת כוכביות וסימני Markdown מיותרים
         function cleanNoStars(text) {
@@ -518,12 +518,16 @@
         }
 
         // ===== קריאת Gemini API =====
-        async function callGemini(prompt, systemInstruction, responseSchema = null) {
+        async function callGemini(promptOrContents, systemInstruction, responseSchema = null) {
             const apiKey = "";
             const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
+            const contents = Array.isArray(promptOrContents)
+                ? promptOrContents
+                : [{ role: 'user', parts: [{ text: promptOrContents }] }];
+
             const payload = {
-                contents: [{ parts: [{ text: prompt }] }],
+                contents: contents,
                 systemInstruction: { parts: [{ text: systemInstruction }] }
             };
 
@@ -534,20 +538,28 @@
                 };
             }
 
-            const response = await fetch(apiUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-            if (!response.ok) {
-                throw new Error('API Error: ' + response.status);
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                    signal: controller.signal
+                });
+
+                if (!response.ok) {
+                    throw new Error('API Error: ' + response.status);
+                }
+
+                const result = await response.json();
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!text) throw new Error('Empty response');
+                return text;
+            } finally {
+                clearTimeout(timeoutId);
             }
-
-            const result = await response.json();
-            const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!text) throw new Error('Empty response');
-            return text;
         }
 
         // ===== יצירת מבחן דינמי לפי נושא וכמות =====
@@ -607,65 +619,107 @@
 
         function generateLocalFallbackQuiz(subject, topic, count) {
             const safeTopic = topic || subject;
+            const lowerTopic = (safeTopic + ' ' + subject).toLowerCase();
+            const isMath = /(מתמטיקה|חשבון|משוואות|שברים|כפל|חילוק|חיבור|חיסור|math)/i.test(lowerTopic);
+            const result = [];
+
+            if (isMath) {
+                const ops = ['+', '-', '×', '÷'];
+                for (let i = 0; i < count; i++) {
+                    const op = ops[Math.floor(Math.random() * ops.length)];
+                    let a, b, ans;
+                    if (op === '+') {
+                        a = Math.floor(Math.random() * 40) + 5;
+                        b = Math.floor(Math.random() * 40) + 5;
+                        ans = a + b;
+                    } else if (op === '-') {
+                        b = Math.floor(Math.random() * 25) + 5;
+                        ans = Math.floor(Math.random() * 25) + 5;
+                        a = ans + b;
+                    } else if (op === '×') {
+                        a = Math.floor(Math.random() * 11) + 2;
+                        b = Math.floor(Math.random() * 11) + 2;
+                        ans = a * b;
+                    } else {
+                        b = Math.floor(Math.random() * 10) + 2;
+                        ans = Math.floor(Math.random() * 10) + 2;
+                        a = ans * b;
+                    }
+
+                    const optionsSet = new Set([ans]);
+                    while (optionsSet.size < 4) {
+                        const offset = Math.floor(Math.random() * 9) - 4;
+                        if (offset !== 0 && ans + offset >= 0) optionsSet.add(ans + offset);
+                    }
+                    const options = Array.from(optionsSet).sort(() => Math.random() - 0.5);
+                    result.push({
+                        question: `כמה שווה: ${a} ${op} ${b} ?`,
+                        options: options.map(String),
+                        correctIndex: options.indexOf(ans),
+                        explanation: `החישוב הוא ${a} ${op} ${b} = ${ans}.`
+                    });
+                }
+                return result;
+            }
+
             const bank = [
                 {
-                    question: `בנושא "${safeTopic}" (${subject}), מהי הדרך הטובה ביותר להתכונן למבחן?`,
+                    question: `מהי המטרה המרכזית כשלומדים את הנושא "${safeTopic}" (${subject})?`,
                     options: [
-                        'לתרגל שאלות מגוונות ולהבין את העיקרון מאחורי כל תשובה',
+                        'להבין את המושגים המרכזיים ולדעת ליישם אותם בדוגמאות',
                         'לשנן משפט אחד בלי להבין אותו',
-                        'לא לקרוא את החומר בכלל',
-                        'לנחש תשובות בלי לבדוק'
+                        'לדלג על כל הדוגמאות והתרגילים',
+                        'להתעלם מהקשר בין הנושאים'
                     ],
                     correctIndex: 0,
-                    explanation: 'תרגול פעיל והבנת העיקרון עוזרים לזכור את החומר גם במבחן עצמו.'
+                    explanation: 'הבנת המושגים ויישומם בדוגמאות היא המפתח להצלחה.'
                 },
                 {
-                    question: `כשפותרים שאלה בנושא "${safeTopic}", מה כדאי לעשות בשלב הראשון?`,
+                    question: `איזה שלב עוזר הכי הרבה בפתרון שאלה פתוחה בנושא "${safeTopic}"?`,
                     options: [
-                        'לקרוא את השאלה בעיון ולסמן את הנתונים החשובים',
-                        'לדלג מיד לסוף בלי לקרוא',
-                        'לכתוב תשובה אקראית',
-                        'למחוק את השאלה'
+                        'זיהוי מילות המפתח בשאלה וארגון התשובה בנקודות',
+                        'כתיבת תשובה מהירה בלי לקרוא את השאלה עד הסוף',
+                        'העתקת חלק מהשאלה בלי להוסיף הסבר',
+                        'מחיקת התשובה לפני הבדיקה'
                     ],
                     correctIndex: 0,
-                    explanation: 'קריאה מדויקת של הנתונים מונעת טעויות של חוסר תשומת לב.'
+                    explanation: 'ארגון התשובה בנקודות עוזר להציג את הידע בצורה ברורה.'
                 },
                 {
-                    question: `מה נכון לגבי סיכום החומר בנושא "${safeTopic}"?`,
+                    question: `מהי הדרך הטובה ביותר לוודא שזוכרים את החומר בנושא "${safeTopic}"?`,
                     options: [
-                        'סיכום קצר במילים שלך עוזר להפנים את הנושא',
-                        'אין שום תועלת בכתיבת נקודות עיקריות',
-                        'כדאי להעתיק את כל הספר מילה במילה',
-                        'עדיף לא לחזור על הסיכום לפני המבחן'
+                        'לחזור על הסיכום ולתרגל שאלות שונות לאורך כמה ימים',
+                        'לא לחזור על החומר בכלל',
+                        'לקרוא רק את הכותרת הראשית',
+                        'ללמוד הכל בדקה האחרונה לפני המבחן'
                     ],
                     correctIndex: 0,
-                    explanation: 'ניסוח במילים שלך מאלץ את המוח להבין ולארגן את המידע.'
+                    explanation: 'חזרה מרווחת לאורך זמן מחזקת את הזיכרון.'
                 },
                 {
-                    question: `אם נתקלת בשאלה קשה בנושא "${safeTopic}" במהלך מבחן, מה מומלץ לעשות?`,
+                    question: `כשמופיע מושג חדש ולא מוכר בנושא "${safeTopic}", מה כדאי לעשות?`,
                     options: [
-                        'לפרק את השאלה לשלבים או להמשיך ולחזור אליה בסוף',
-                        'להיכנס ללחץ ולהפסיק לכתוב',
-                        'להשאיר את כל המבחן ריק',
-                        'למחוק שאלות שכבר פתרת נכון'
+                        'לבדוק את ההגדרה שלו ולכתוב לעצמך דוגמה פשוטה',
+                        'להמשיך הלאה ולקוות שלא ישאלו עליו',
+                        'למחוק את המושג מהמחברת',
+                        'לנחש את המשמעות בלי לבדוק'
                     ],
                     correctIndex: 0,
-                    explanation: 'ניהול זמן נכון שומר על ביטחון ומאפשר לצבור את כל הנקודות שאפשר.'
+                    explanation: 'דוגמה פשוטה עוזרת להבין מושגים חדשים במהירות.'
                 },
                 {
-                    question: `איך אפשר לבדוק שבאמת הבנת את הנושא "${safeTopic}"?`,
+                    question: `איזו טכניקה עוזרת להתמודד עם שאלה אמריקאית קשה בנושא "${safeTopic}"?`,
                     options: [
-                        'לנסות להסביר את הנושא לחבר או בקול רם במילים פשוטות',
-                        'להגיד "הבנתי" בלי לתרגל',
-                        'לסגור את המחברת ולא לפתוח שוב',
-                        'לשאול מישהו אחר את התשובה בלי להבין איך הגיעו אליה'
+                        'שיטת האלימינציה: לפסול קודם את התשובות שבוודאות לא נכונות',
+                        'לבחור תמיד את התשובה הראשונה',
+                        'להשאיר את השאלה ריקה',
+                        'לבחור את התשובה הארוכה ביותר בלי לקרוא'
                     ],
                     correctIndex: 0,
-                    explanation: 'אם אתה מצליח להסביר נושא בפשטות, סימן שאתה שולט בו היטב.'
+                    explanation: 'פסילת תשובות שגויות מגדילה משמעותית את הסיכוי לבחור נכון.'
                 }
             ];
 
-            const result = [];
             for (let i = 0; i < count; i++) {
                 const item = bank[i % bank.length];
                 result.push({
@@ -780,72 +834,204 @@
         }
 
         async function sendChat(event, type) {
-            event.preventDefault();
+            if (event && event.preventDefault) event.preventDefault();
             const input = document.getElementById(`${type}-input`);
+            if (!input) return;
             const userText = input.value.trim();
             if (!userText) return;
 
             input.value = '';
             appendMessage(type, 'user', userText);
-            const thinkingBubble = appendMessage(type, 'bot', '...');
+            const thinkingBubble = appendMessage(type, 'bot', 'חושב...');
+            const container = document.getElementById(`${type}-messages`);
+
+            chatHistories[type].push({ role: 'user', parts: [{ text: userText }] });
+            const historyToSend = chatHistories[type].slice(-12);
 
             const systemInstruction = type === 'tutor'
-                ? `You are a friendly and clear school teacher. CRITICAL: You MUST ALWAYS reply in language code "${currentLang}" (e.g., if "he", reply ONLY in Hebrew; if "en", English; if "ru", Russian; if "ar", Arabic; if "es", Spanish). Never use asterisks (*) or markdown bold/bullet symbols. Write clean plain text.`
-                : `You are a friendly private language tutor supporting Hebrew, English, Russian, Arabic, and Spanish. CRITICAL: Never use asterisks (*) or markdown symbols. Write clean plain text.`;
+                ? `You are an elite, deeply thoughtful, and super clear private tutor — just like Gemini. Think through the problem carefully, remember previous messages in the conversation, break it into logical steps, verify your own answer before writing it, and explain it warmly so any student truly understands. CRITICAL: You MUST ALWAYS reply in language code "${currentLang}" (e.g., if "he", reply ONLY in Hebrew; if "en", English; if "ru", Russian; if "ar", Arabic; if "es", Spanish). Never use asterisks (*) or markdown bold/bullet symbols. Write clean plain text.`
+                : `You are a world-class private language tutor supporting Hebrew, English, Russian, Arabic, and Spanish. Remember previous messages, give the translation, exact pronunciation tips, and one short natural example sentence. CRITICAL: Never use asterisks (*) or markdown symbols. Write clean plain text.`;
 
             try {
-                const reply = await callGemini(userText, systemInstruction);
-                thinkingBubble.textContent = cleanNoStars(reply);
+                const reply = await callGemini(historyToSend, systemInstruction);
+                const cleanReply = cleanNoStars(reply);
+                thinkingBubble.textContent = cleanReply;
+                chatHistories[type].push({ role: 'model', parts: [{ text: cleanReply }] });
             } catch (err) {
-                thinkingBubble.textContent = generateLocalFallbackReply(userText, type);
+                const fallbackReply = cleanNoStars(generateLocalFallbackReply(userText, type));
+                thinkingBubble.textContent = fallbackReply;
+                chatHistories[type].pop();
             }
+            if (container) container.scrollTop = container.scrollHeight;
         }
 
         function generateLocalFallbackReply(userText, type) {
             const text = userText.trim();
             const lower = text.toLowerCase();
 
-            // פתרון אוטומטי לתרגילי חשבון פשוטים (למשל 5+3 או 12*4)
-            const mathMatch = text.match(/^[\d\s+\-*/().x×÷]+$/i);
-            if (mathMatch) {
+            // 1. פתרון חכם למשוואות פשוטות עם x (גם בתוך משפט, למשל: "פתור 2x+4=10")
+            const eqClean = text.replace(/\s+/g, '');
+            const eqMatch = eqClean.match(/(-?\d*)x([+-]\d+)?=(-?\d+)/i);
+            if (eqMatch) {
+                const a = eqMatch[1] === '' || eqMatch[1] === '+' ? 1 : (eqMatch[1] === '-' ? -1 : parseFloat(eqMatch[1]));
+                const b = eqMatch[2] ? parseFloat(eqMatch[2]) : 0;
+                const c = parseFloat(eqMatch[3]);
+                if (a !== 0 && isFinite(a) && isFinite(b) && isFinite(c)) {
+                    const xVal = (c - b) / a;
+                    const formattedX = Number.isInteger(xVal) ? xVal : xVal.toFixed(2);
+                    const checkLeft = a * xVal + b;
+                    return `בוא נחשוב ונפתור את המשוואה ${eqMatch[0]} שלב אחר שלב:\n1. המטרה שלנו היא לבודד את x בצד אחד.\n2. נעביר את המספר החופשי לאגף השני (הסימן מתהפך): ${a}x = ${c - b}\n3. נחלק את שני האגפים במקדם של x (${a}): x = ${formattedX}\n4. בדיקה מהירה: ${a} × ${formattedX} ${b >= 0 ? '+' : '-'} ${Math.abs(b)} = ${Number.isInteger(checkLeft) ? checkLeft : checkLeft.toFixed(2)}\nתשובה סופית: x = ${formattedX}`;
+                }
+            }
+
+            // 1.5 שורש ריבועי (למשל: "שורש 16" או "sqrt(25)")
+            const sqrtMatch = text.match(/(?:שורש(?:\s*של)?|sqrt\(?)\s*(\d+(?:\.\d+)?)\)?/i);
+            if (sqrtMatch) {
+                const num = parseFloat(sqrtMatch[1]);
+                if (num >= 0) {
+                    const res = Math.sqrt(num);
+                    const formatted = Number.isInteger(res) ? res : res.toFixed(3);
+                    return `השורש הריבועי של ${num} הוא ${formatted}, כי ${formatted} × ${formatted} = ${num}.`;
+                }
+            }
+
+            // 2. חישוב אחוזים (למשל: "20% מ-150" או "20% of 150")
+            const pctMatch = text.match(/(\d+(?:\.\d+)?)\s*%\s*(?:מ-?|of)?\s*(\d+(?:\.\d+)?)/i);
+            if (pctMatch) {
+                const pct = parseFloat(pctMatch[1]);
+                const total = parseFloat(pctMatch[2]);
+                const res = (pct / 100) * total;
+                const formattedRes = Number.isInteger(res) ? res : res.toFixed(2);
+                return `חישוב אחוזים בצורה ברורה:\nאנחנו רוצים לדעת כמה זה ${pct}% מתוך ${total}.\n1. נהפוך את האחוז למספר עשרוני: ${pct} חלקי 100 = ${(pct / 100)}\n2. נכפיל בשלם (${total}): ${(pct / 100)} × ${total} = ${formattedRes}\nתשובה סופית: ${formattedRes}`;
+            }
+
+            // 3. פתרון אוטומטי לתרגילי חשבון (כולל חזקות ^ וסוגריים, גם בתוך משפט)
+            const mathExtract = text.match(/(\d+(?:\.\d+)?(?:\s*[+\-*/x×÷^]\s*\d+(?:\.\d+)?)+)/i);
+            if (mathExtract) {
                 try {
-                    const expr = text.replace(/×|x/gi, '*').replace(/÷/g, '/');
+                    const rawExpr = mathExtract[1];
+                    const expr = rawExpr.replace(/×|x/gi, '*').replace(/÷/g, '/').replace(/\^/g, '**');
                     const result = Function(`"use strict"; return (${expr})`)();
                     if (typeof result === 'number' && isFinite(result)) {
+                        const formatted = Number.isInteger(result) ? result : result.toFixed(2);
                         const answers = {
-                            he: `התוצאה של התרגיל ${text} היא: ${result}.\nטיפ: כדאי תמיד לבדוק את התשובה על ידי חישוב הפוך.`,
-                            en: `The result of ${text} is: ${result}.\nTip: Always double-check by reversing the calculation.`,
-                            ru: `Результат примера ${text}: ${result}.\nСовет: всегда проверяй ответ обратным действием.`,
-                            ar: `نتيجة التمرين ${text} هي: ${result}.\nنصيحة: تحقق دائماً من الإجابة بعملية عكسية.`,
-                            es: `El resultado de ${text} es: ${result}.\nConsejo: siempre verifica haciendo el cálculo inverso.`
+                            he: `בדקתי וחשבתי את התרגיל ${rawExpr} לפי סדר פעולות חשבון:\nהתוצאה המדויקת היא: ${formatted}.`,
+                            en: `I solved ${rawExpr} using order of operations:\nThe exact answer is: ${formatted}.`,
+                            ru: `Я решил пример ${rawExpr} по порядку действий:\nТочный ответ: ${formatted}.`,
+                            ar: `قمت بحساب ${rawExpr} حسب ترتيب العمليات:\nالنتيجة الدقيقة هي: ${formatted}.`,
+                            es: `Resolví ${rawExpr} siguiendo el orden de las operaciones:\nLa respuesta exacta es: ${formatted}.`
                         };
                         return answers[currentLang] || answers.he;
                     }
                 } catch (e) {}
             }
 
+            // 4. מאגר ידע מורחב לשאלות נפוצות בבית הספר
+            const knowledgeBase = [
+                { keywords: ['פוטוסינתזה', 'photosynthesis'], answer: 'פוטוסינתזה היא התהליך שבו צמחים מייצרים לעצמם מזון (גלוקוז) וחמצן בעזרת אור השמש, מים ופחמן דו-חמצני.' },
+                { keywords: ['שטח משולש', 'triangle area'], answer: 'נוסחת שטח משולש: (בסיס × גובה) חלקי 2.' },
+                { keywords: ['שטח מלבן', 'rectangle area'], answer: 'נוסחת שטח מלבן: אורך × רוחב.' },
+                { keywords: ['שטח עיגול', 'circle area'], answer: 'נוסחת שטח עיגול: π × r² (פאי כפול הרדיוס בריבוע, כאשר π ≈ 3.14).' },
+                { keywords: ['היקף עיגול', 'circumference'], answer: 'נוסחת היקף עיגול: 2 × π × r.' },
+                { keywords: ['פיתגורס', 'pythagoras'], answer: 'משפט פיתגורס למשולש ישר זווית: a² + b² = c² (סכום ריבועי הניצבים שווה לריבוע היתר).' },
+                { keywords: ['סכום זוויות במשולש'], answer: 'סכום הזוויות הפנימיות בכל משולש הוא תמיד 180 מעלות.' },
+                { keywords: ['סכום זוויות במרובע'], answer: 'סכום הזוויות הפנימיות בכל מרובע (ריבוע, מלבן, מקבילית, טרפז) הוא תמיד 360 מעלות.' },
+                { keywords: ['בירת ישראל', 'capital of israel'], answer: 'בירת ישראל היא ירושלים.' },
+                { keywords: ['בירת צרפת', 'paris', 'פריז'], answer: 'בירת צרפת היא פריז.' },
+                { keywords: ['בירת ארצות הברית', 'וושינגטון'], answer: 'בירת ארצות הברית היא וושינגטון די. סי.' },
+                { keywords: ['מלחמת העולם השנייה', 'ww2'], answer: 'מלחמת העולם השנייה התרחשה בין השנים 1939 ל-1945.' },
+                { keywords: ['מלחמת העולם הראשונה', 'ww1'], answer: 'מלחמת העולם הראשונה התרחשה בין השנים 1914 ל-1918.' },
+                { keywords: ['קום המדינה', 'הקמת מדינת ישראל', 'מגילת העצמאות'], answer: 'מדינת ישראל הוקמה בה\' באייר תש"ח (14 במאי 1948) על ידי דוד בן גוריון, שהכריז על מגילת העצמאות בתל אביב.' },
+                { keywords: ['כוח הכבידה', 'gravity', 'גרביטציה'], answer: 'כוח הכבידה (גרביטציה) הוא הכוח שמושך גופים זה לזה, ובעיקר את כל העצמים לכיוון מרכז כדור הארץ. אייזק ניוטון ניסח את חוק הכבידה.' },
+                { keywords: ['מצבי צבירה'], answer: 'שלושת מצבי הצבירה הנפוצים הם: מוצק, נוזל וגז. הם משתנים לפי הטמפרטורה והלחץ.' },
+                { keywords: ['דנא', 'dna'], answer: 'DNA הוא החומר התורשתי שנמצא בתאים של כל היצורים החיים וקובע את התכונות שלהם.' },
+                { keywords: ['אטום', 'atom'], answer: 'אטום הוא היחידה הבסיסית של החומר. הוא מורכב מגרעין (פרוטונים ונויטרונים) ומאלקטרונים שמסתובבים סביבו.' },
+                { keywords: ['רשויות השלטון', 'שלוש רשויות'], answer: 'במדינה דמוקרטית יש 3 רשויות: המחוקקת (הכנסת), המבצעת (הממשלה) והשופטת (בתי המשפט).' },
+                { keywords: ['אנגלית', 'english', 'זמנים'], answer: 'באנגלית יש 3 זמנים בסיסיים: Past (עבר), Present (הווה) ו-Future (עתיד). כתוב לי מילה או משפט ואתרגם/אסביר לך!' }
+            ];
+            for (const item of knowledgeBase) {
+                if (item.keywords.some(kw => lower.includes(kw))) {
+                    return item.answer;
+                }
+            }
+
+            // 5. ברכות ושאלות שיחה נפוצות
+            if (/^(שלום|היי|הי|אהלן|בוקר טוב|ערב טוב|hi|hello|hey|привет|здравствуй|hola|مرحبا)/i.test(lower)) {
+                const greets = {
+                    he: 'היי! אני כאן איתך. אפשר לשלוח לי תרגיל חשבון (למשל 25*4), משוואה (למשל 2x+4=10), שורש (למשל שורש 81), אחוזים (למשל 20% מ-150) או שאלת ידע כללי.',
+                    en: 'Hi! I am here with you. You can send me a math problem (25*4), an equation (2x+4=10), or a percentage (20% of 150).',
+                    ru: 'Привет! Я здесь с тобой. Отправь пример (25*4), уравнение (2x+4=10) или проценты.',
+                    ar: 'أهلاً! أنا هنا معك. أرسل تمرين حساب (25*4) أو معادلة (2x+4=10) أو سؤال معرفة.',
+                    es: '¡Hola! Estoy aquí contigo. Envíame un cálculo (25*4) o una ecuación (2x+4=10).'
+                };
+                return greets[currentLang] || greets.he;
+            }
+
+            if (/(מה נשמע|מה שלומך|מה קורה|איך אתה|how are you|как дела|¿cómo estás|كيف حالك)/i.test(lower)) {
+                const fine = {
+                    he: 'הכל מעולה, תודה ששאלת! במה תרצה שנעבוד היום?',
+                    en: 'Everything is great, thanks for asking! What would you like to practice today?',
+                    ru: 'Всё отлично, спасибо! Над чем поработаем сегодня?',
+                    ar: 'كل شيء ممتاز، شكراً لسؤالك! ماذا تريد أن ندرس اليوم؟',
+                    es: '¡Todo genial, gracias por preguntar! ¿Qué quieres practicar hoy?'
+                };
+                return fine[currentLang] || fine.he;
+            }
+
+            // 3. מילון מורחב למורה לשפות
             if (type === 'lang') {
                 const dict = {
                     'שלום': 'באנגלית: Hello\nברוסית: Привет (Privet)\nבערבית: مرحبا (Marhaba)\nבספרדית: Hola',
                     'תודה': 'באנגלית: Thank you\nברוסית: Спасибо (Spasibo)\nבערבית: شكرا (Shukran)\nבספרדית: Gracias',
+                    'בבקשה': 'באנגלית: Please / You are welcome\nברוסית: Пожалуйста (Pozhaluysta)\nבערבית: من فضلك (Min fadlak)\nבספרדית: Por favor',
                     'בית ספר': 'באנגלית: School\nברוסית: Школа (Shkola)\nבערבית: مدرسة (Madrasa)\nבספרדית: Escuela',
+                    'מורה': 'באנגלית: Teacher\nברוסית: Учитель (Uchitel)\nבערבית: معلم (Mualim)\nבספרדית: Profesor',
+                    'ספר': 'באנגלית: Book\nברוסית: Книга (Kniga)\nבערבית: كتاب (Kitab)\nבספרדית: Libro',
+                    'מים': 'באנגלית: Water\nברוסית: Вода (Voda)\nבערבית: ماء (Ma)\nבספרדית: Agua',
                     'אהבה': 'באנגלית: Love\nברוסית: Любовь (Lyubov)\nבערבית: حب (Hub)\nבספרדית: Amor',
+                    'חבר': 'באנגלית: Friend\nברוסית: Друг (Drug)\nבערבית: صديق (Sadiq)\nבספרדית: Amigo',
                     'hello': 'בעברית: שלום\nברוסית: Привет\nבערבית: مرحبا\nבספרדית: Hola',
                     'thank you': 'בעברית: תודה\nברוסית: Спасибо\nבערבית: شكرا\nבספרדית: Gracias',
-                    'school': 'בעברית: בית ספר\nברוסית: Школа\nבערבית: مدرسة\nבספרדית: Escuela'
+                    'school': 'בעברית: בית ספר\nברוסית: Школа\nבערבית: مدرسة\nבספרדית: Escuela',
+                    'book': 'בעברית: ספר\nברוסית: Книга\nבערבית: كتاب\nבספרדית: Libro',
+                    'water': 'בעברית: מים\nברוסית: Вода\nבערבית: ماء\nבספרדית: Agua',
+                    'friend': 'בעברית: חבר\nברוסית: Друг\nבערבית: صديق\nבספרדית: Amigo'
                 };
                 if (dict[lower]) return dict[lower];
-                return `קיבלתי את המילה "${text}". נסה לכתוב מילים נפוצות כמו: שלום, תודה, בית ספר, אהבה, hello, school — ואשמח לתרגם לך מיד!`;
+                return `כדי שאתרגם לך בדיוק במצב אופליין, נסה מילים מהמילון המובנה: שלום, תודה, בבקשה, בית ספר, מורה, ספר, מים, אהבה, חבר.`;
             }
 
-            const defaultReplies = {
-                he: `קיבלתי את השאלה שלך: "${text}".\nאפשר לכתוב לי תרגילי חשבון (למשל 15*4 או 100/5) ואפתור לך מיד צעד אחר צעד!`,
-                en: `I got your question: "${text}".\nYou can send me math exercises (like 15*4 or 100/5) and I will solve them right away!`,
-                ru: `Я получил твой вопрос: "${text}".\nТы можешь написать мне пример (например, 15*4 или 100/5), и я сразу его решу!`,
-                ar: `تلقيت سؤالك: "${text}".\nيمكنك كتابة تمارين رياضيات (مثل 15*4 أو 100/5) وسأحلها لك فوراً!`,
-                es: `Recibí tu pregunta: "${text}".\n¡Puedes escribirme ejercicios de matemáticas (como 15*4 o 100/5) y los resolveré enseguida!`
+            // 4. תשובות מגוונות לפי נושא (כדי שלא יחזור על אותו משפט)
+            const studyTips = {
+                he: [
+                    `לגבי "${text}": נסה לפרק את השאלה לשני חלקים קטנים ולבדוק מה הנתון הכי חשוב בה.`,
+                    `שאלה טובה על "${text}". טיפ: כתוב לעצמך במילים פשוטות מה המטרה של השאלה, ואז תפתור שלב אחר שלב.`,
+                    `קיבלתי את "${text}". כרגע המצב הוא אופליין, אבל אני עדיין פותר תרגילי חשבון מלאים (כמו 12*8 או 144/12). נסה לשלוח תרגיל!`
+                ],
+                en: [
+                    `About "${text}": try breaking the question into smaller parts and find the key fact first.`,
+                    `Good question about "${text}". Tip: rewrite the goal in your own words and solve step by step.`,
+                    `I got "${text}". Right now I am in offline mode, but I can still solve math expressions (like 12*8 or 144/12)!`
+                ],
+                ru: [
+                    `По поводу "${text}": попробуй разбить вопрос на два маленьких шага и выделить главное.`,
+                    `Хороший вопрос о "${text}". Совет: сформулируй цель своими словами и решай по порядку.`,
+                    `Я получил "${text}". Сейчас я в офлайн-режиме, но всё равно решаю примеры (например 12*8 или 144/12)!`
+                ],
+                ar: [
+                    `بخصوص "${text}": حاول تقسيم السؤال إلى خطوتين صغيرتين وابحث عن المعلومة الأساسية.`,
+                    `سؤال جيد حول "${text}". نصيحة: اكتب هدف السؤال بكلماتك ثم احل خطوة بخطوة.`,
+                    `تلقيت "${text}". أنا حالياً في وضع عدم الاتصال، لكن يمكنني حل تمارين الحساب (مثل 12*8 أو 144/12)!`
+                ],
+                es: [
+                    `Sobre "${text}": intenta dividir la pregunta en partes más pequeñas y encontrar el dato clave.`,
+                    `Buena pregunta sobre "${text}". Consejo: escribe el objetivo con tus palabras y resuelve paso a paso.`,
+                    `Recibí "${text}". Ahora estoy en modo sin conexión, ¡pero igual resuelvo cálculos (como 12*8 o 144/12)!`
+                ]
             };
-            return defaultReplies[currentLang] || defaultReplies.he;
+            const list = studyTips[currentLang] || studyTips.he;
+            const pick = text.length % list.length;
+            return list[pick];
         }
 
         // הפעלה בטעינת הדף
