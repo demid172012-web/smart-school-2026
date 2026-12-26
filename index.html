@@ -834,23 +834,31 @@
         }
 
         async function sendChat(event, type) {
-            if (event && event.preventDefault) event.preventDefault();
+            event.preventDefault();
             const input = document.getElementById(`${type}-input`);
-            if (!input) return;
             const userText = input.value.trim();
             if (!userText) return;
 
             input.value = '';
             appendMessage(type, 'user', userText);
-            const thinkingBubble = appendMessage(type, 'bot', 'חושב...');
+            const thinkingTexts = {
+                he: 'חושב...',
+                en: 'Thinking...',
+                ru: 'Думаю...',
+                ar: 'أفكر...',
+                es: 'Pensando...'
+            };
+            const thinkingBubble = appendMessage(type, 'bot', thinkingTexts[currentLang] || thinkingTexts.he);
             const container = document.getElementById(`${type}-messages`);
 
             chatHistories[type].push({ role: 'user', parts: [{ text: userText }] });
             const historyToSend = chatHistories[type].slice(-12);
 
+            const langNames = { he: 'Hebrew', en: 'English', ru: 'Russian', ar: 'Arabic', es: 'Spanish' };
+            const targetLangName = langNames[currentLang] || 'Hebrew';
             const systemInstruction = type === 'tutor'
-                ? `You are an elite, deeply thoughtful, and super clear private tutor — just like Gemini. Think through the problem carefully, remember previous messages in the conversation, break it into logical steps, verify your own answer before writing it, and explain it warmly so any student truly understands. CRITICAL: You MUST ALWAYS reply in language code "${currentLang}" (e.g., if "he", reply ONLY in Hebrew; if "en", English; if "ru", Russian; if "ar", Arabic; if "es", Spanish). Never use asterisks (*) or markdown bold/bullet symbols. Write clean plain text.`
-                : `You are a world-class private language tutor supporting Hebrew, English, Russian, Arabic, and Spanish. Remember previous messages, give the translation, exact pronunciation tips, and one short natural example sentence. CRITICAL: Never use asterisks (*) or markdown symbols. Write clean plain text.`;
+                ? `You are an elite, deeply thoughtful, and super clear private tutor — just like Gemini. Think through the problem carefully, remember previous messages in the conversation, break it into logical steps, verify your own answer before writing it, and explain it warmly so any student truly understands. CRITICAL: You MUST ALWAYS reply ONLY in ${targetLangName} (language code "${currentLang}"), even if the user writes in another language. Never use asterisks (*) or markdown bold/bullet symbols. Write clean plain text.`
+                : `You are a world-class private language tutor supporting Hebrew, English, Russian, Arabic, and Spanish. Remember previous messages, give the translation, exact pronunciation tips, and one short natural example sentence. CRITICAL: Always explain and converse ONLY in ${targetLangName} (language code "${currentLang}"). Never use asterisks (*) or markdown symbols. Write clean plain text.`;
 
             try {
                 const reply = await callGemini(historyToSend, systemInstruction);
@@ -880,29 +888,51 @@
                     const xVal = (c - b) / a;
                     const formattedX = Number.isInteger(xVal) ? xVal : xVal.toFixed(2);
                     const checkLeft = a * xVal + b;
-                    return `בוא נחשוב ונפתור את המשוואה ${eqMatch[0]} שלב אחר שלב:\n1. המטרה שלנו היא לבודד את x בצד אחד.\n2. נעביר את המספר החופשי לאגף השני (הסימן מתהפך): ${a}x = ${c - b}\n3. נחלק את שני האגפים במקדם של x (${a}): x = ${formattedX}\n4. בדיקה מהירה: ${a} × ${formattedX} ${b >= 0 ? '+' : '-'} ${Math.abs(b)} = ${Number.isInteger(checkLeft) ? checkLeft : checkLeft.toFixed(2)}\nתשובה סופית: x = ${formattedX}`;
+                    const checkStr = Number.isInteger(checkLeft) ? checkLeft : checkLeft.toFixed(2);
+                    const eqReplies = {
+                        he: `בוא נפתור את המשוואה ${eqMatch[0]} שלב אחר שלב:\n1. המטרה היא לבודד את x בצד אחד.\n2. נעביר את המספר החופשי לאגף השני: ${a}x = ${c - b}\n3. נחלק ב-${a}: x = ${formattedX}\n4. בדיקה: ${a} × ${formattedX} ${b >= 0 ? '+' : '-'} ${Math.abs(b)} = ${checkStr}\nתשובה סופית: x = ${formattedX}`,
+                        en: `Let's solve ${eqMatch[0]} step by step:\n1. Isolate x on one side.\n2. Move the constant term: ${a}x = ${c - b}\n3. Divide by ${a}: x = ${formattedX}\n4. Check: ${a} × ${formattedX} ${b >= 0 ? '+' : '-'} ${Math.abs(b)} = ${checkStr}\nFinal answer: x = ${formattedX}`,
+                        ru: `Решим уравнение ${eqMatch[0]} шаг за шагом:\n1. Изолируем x с одной стороны.\n2. Перенесём свободное число: ${a}x = ${c - b}\n3. Разделим на ${a}: x = ${formattedX}\n4. Проверка: ${a} × ${formattedX} ${b >= 0 ? '+' : '-'} ${Math.abs(b)} = ${checkStr}\nОтвет: x = ${formattedX}`,
+                        ar: `لنحل المعادلة ${eqMatch[0]} خطوة بخطوة:\n1. نعزل x في طرف واحد.\n2. ننقل العدد الثابت: ${a}x = ${c - b}\n3. نقسم على ${a}: x = ${formattedX}\n4. التحقق: ${a} × ${formattedX} ${b >= 0 ? '+' : '-'} ${Math.abs(b)} = ${checkStr}\nالجواب النهائي: x = ${formattedX}`,
+                        es: `Resolvamos ${eqMatch[0]} paso a paso:\n1. Aíslamos x en un lado.\n2. Pasamos el número al otro lado: ${a}x = ${c - b}\n3. Dividimos entre ${a}: x = ${formattedX}\n4. Comprobación: ${a} × ${formattedX} ${b >= 0 ? '+' : '-'} ${Math.abs(b)} = ${checkStr}\nRespuesta final: x = ${formattedX}`
+                    };
+                    return eqReplies[currentLang] || eqReplies.he;
                 }
             }
 
             // 1.5 שורש ריבועי (למשל: "שורש 16" או "sqrt(25)")
-            const sqrtMatch = text.match(/(?:שורש(?:\s*של)?|sqrt\(?)\s*(\d+(?:\.\d+)?)\)?/i);
+            const sqrtMatch = text.match(/(?:שורש(?:\s*של)?|корень(?:\s*из)?|sqrt\(?)\s*(\d+(?:\.\d+)?)\)?/i);
             if (sqrtMatch) {
                 const num = parseFloat(sqrtMatch[1]);
                 if (num >= 0) {
                     const res = Math.sqrt(num);
                     const formatted = Number.isInteger(res) ? res : res.toFixed(3);
-                    return `השורש הריבועי של ${num} הוא ${formatted}, כי ${formatted} × ${formatted} = ${num}.`;
+                    const sqrtReplies = {
+                        he: `השורש הריבועי של ${num} הוא ${formatted}, כי ${formatted} × ${formatted} = ${num}.`,
+                        en: `The square root of ${num} is ${formatted}, because ${formatted} × ${formatted} = ${num}.`,
+                        ru: `Квадратный корень из ${num} равен ${formatted}, так как ${formatted} × ${formatted} = ${num}.`,
+                        ar: `الجذر التربيعي للعدد ${num} هو ${formatted}، لأن ${formatted} × ${formatted} = ${num}.`,
+                        es: `La raíz cuadrada de ${num} es ${formatted}, porque ${formatted} × ${formatted} = ${num}.`
+                    };
+                    return sqrtReplies[currentLang] || sqrtReplies.he;
                 }
             }
 
             // 2. חישוב אחוזים (למשל: "20% מ-150" או "20% of 150")
-            const pctMatch = text.match(/(\d+(?:\.\d+)?)\s*%\s*(?:מ-?|of)?\s*(\d+(?:\.\d+)?)/i);
+            const pctMatch = text.match(/(\d+(?:\.\d+)?)\s*%\s*(?:מ-?|of|от)?\s*(\d+(?:\.\d+)?)/i);
             if (pctMatch) {
                 const pct = parseFloat(pctMatch[1]);
                 const total = parseFloat(pctMatch[2]);
                 const res = (pct / 100) * total;
                 const formattedRes = Number.isInteger(res) ? res : res.toFixed(2);
-                return `חישוב אחוזים בצורה ברורה:\nאנחנו רוצים לדעת כמה זה ${pct}% מתוך ${total}.\n1. נהפוך את האחוז למספר עשרוני: ${pct} חלקי 100 = ${(pct / 100)}\n2. נכפיל בשלם (${total}): ${(pct / 100)} × ${total} = ${formattedRes}\nתשובה סופית: ${formattedRes}`;
+                const pctReplies = {
+                    he: `חישוב אחוזים:\n${pct}% מתוך ${total} = (${pct} / 100) × ${total} = ${formattedRes}\nתשובה סופית: ${formattedRes}`,
+                    en: `Percentage calculation:\n${pct}% of ${total} = (${pct} / 100) × ${total} = ${formattedRes}\nFinal answer: ${formattedRes}`,
+                    ru: `Расчёт процентов:\n${pct}% от ${total} = (${pct} / 100) × ${total} = ${formattedRes}\nОтвет: ${formattedRes}`,
+                    ar: `حساب النسبة المئوية:\n${pct}% من ${total} = (${pct} / 100) × ${total} = ${formattedRes}\nالجواب النهائي: ${formattedRes}`,
+                    es: `Cálculo de porcentaje:\n${pct}% de ${total} = (${pct} / 100) × ${total} = ${formattedRes}\nRespuesta final: ${formattedRes}`
+                };
+                return pctReplies[currentLang] || pctReplies.he;
             }
 
             // 3. פתרון אוטומטי לתרגילי חשבון (כולל חזקות ^ וסוגריים, גם בתוך משפט)
@@ -978,7 +1008,7 @@
                 return fine[currentLang] || fine.he;
             }
 
-            // 3. מילון מורחב למורה לשפות
+            // 6. מילון מורחב למורה לשפות
             if (type === 'lang') {
                 const dict = {
                     'שלום': 'באנגלית: Hello\nברוסית: Привет (Privet)\nבערבית: مرحبا (Marhaba)\nבספרדית: Hola',
@@ -1001,7 +1031,7 @@
                 return `כדי שאתרגם לך בדיוק במצב אופליין, נסה מילים מהמילון המובנה: שלום, תודה, בבקשה, בית ספר, מורה, ספר, מים, אהבה, חבר.`;
             }
 
-            // 4. תשובות מגוונות לפי נושא (כדי שלא יחזור על אותו משפט)
+            // 7. תשובות מגוונות לפי נושא (כדי שלא יחזור על אותו משפט)
             const studyTips = {
                 he: [
                     `לגבי "${text}": נסה לפרק את השאלה לשני חלקים קטנים ולבדוק מה הנתון הכי חשוב בה.`,
