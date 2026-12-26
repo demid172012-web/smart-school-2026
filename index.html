@@ -624,7 +624,101 @@
             const result = [];
 
             if (isMath) {
-                const ops = ['+', '-', '×', '÷'];
+                const isEquations = /(משוואה|משוואות|equation|уравнен|معادل)/i.test(lowerTopic);
+                const isFractions = /(שבר|שברים|fraction|дроб|كسر)/i.test(lowerTopic);
+                const isPercentages = /(אחוז|אחוזים|percent|процент|نسب)/i.test(lowerTopic);
+                const isPowers = /(חזקה|חזקות|שורש|שורשים|power|sqrt|степен|корен)/i.test(lowerTopic);
+                const isMul = /(כפל|לוח הכפל|multipl|умнож|ضرب)/i.test(lowerTopic);
+                const isDiv = /(חילוק|divis|делен|قسم)/i.test(lowerTopic);
+
+                if (isEquations) {
+                    for (let i = 0; i < count; i++) {
+                        const a = Math.floor(Math.random() * 5) + 2;
+                        const x = Math.floor(Math.random() * 10) + 1;
+                        const b = Math.floor(Math.random() * 12) + 1;
+                        const c = a * x + b;
+                        const optionsSet = new Set([x]);
+                        while (optionsSet.size < 4) {
+                            const offset = Math.floor(Math.random() * 7) - 3;
+                            if (offset !== 0 && x + offset > 0) optionsSet.add(x + offset);
+                        }
+                        const options = Array.from(optionsSet).sort(() => Math.random() - 0.5);
+                        result.push({
+                            question: `פתור את המשוואה: ${a}x + ${b} = ${c}`,
+                            options: options.map(n => `x = ${n}`),
+                            correctIndex: options.indexOf(x),
+                            explanation: `נעביר את ${b} לאגף השני: ${a}x = ${c - b}, ואז נחלק ב-${a}: x = ${x}.`
+                        });
+                    }
+                    return result;
+                }
+
+                if (isFractions) {
+                    for (let i = 0; i < count; i++) {
+                        const den = [2, 3, 4, 5, 6, 8, 10][Math.floor(Math.random() * 7)];
+                        const n1 = Math.floor(Math.random() * (den - 1)) + 1;
+                        const n2 = Math.floor(Math.random() * (den - 1)) + 1;
+                        const sum = n1 + n2;
+                        const ans = `${sum}/${den}`;
+                        const optionsSet = new Set([ans]);
+                        while (optionsSet.size < 4) {
+                            const fakeSum = sum + (Math.floor(Math.random() * 5) - 2);
+                            if (fakeSum > 0 && fakeSum !== sum) optionsSet.add(`${fakeSum}/${den}`);
+                        }
+                        const options = Array.from(optionsSet).sort(() => Math.random() - 0.5);
+                        result.push({
+                            question: `חשב את סכום השברים: ${n1}/${den} + ${n2}/${den}`,
+                            options: options,
+                            correctIndex: options.indexOf(ans),
+                            explanation: `כאשר המכנה שווה (${den}), מחברים רק את המונים: ${n1} + ${n2} = ${sum}, ולכן התשובה היא ${ans}.`
+                        });
+                    }
+                    return result;
+                }
+
+                if (isPercentages) {
+                    for (let i = 0; i < count; i++) {
+                        const pct = [10, 20, 25, 30, 50, 75][Math.floor(Math.random() * 6)];
+                        const base = (Math.floor(Math.random() * 10) + 1) * 20;
+                        const ans = (pct / 100) * base;
+                        const optionsSet = new Set([ans]);
+                        while (optionsSet.size < 4) {
+                            const fake = ans + (Math.floor(Math.random() * 5) - 2) * 5;
+                            if (fake > 0 && fake !== ans) optionsSet.add(fake);
+                        }
+                        const options = Array.from(optionsSet).sort(() => Math.random() - 0.5);
+                        result.push({
+                            question: `כמה הם ${pct}% מתוך ${base} ?`,
+                            options: options.map(String),
+                            correctIndex: options.indexOf(ans),
+                            explanation: `החישוב: (${pct} ÷ 100) × ${base} = ${ans}.`
+                        });
+                    }
+                    return result;
+                }
+
+                if (isPowers) {
+                    for (let i = 0; i < count; i++) {
+                        const base = Math.floor(Math.random() * 10) + 2;
+                        const askSqrt = i % 2 === 1;
+                        const ans = askSqrt ? base : base * base;
+                        const optionsSet = new Set([ans]);
+                        while (optionsSet.size < 4) {
+                            const offset = Math.floor(Math.random() * 7) - 3;
+                            if (offset !== 0 && ans + offset > 0) optionsSet.add(ans + offset);
+                        }
+                        const options = Array.from(optionsSet).sort(() => Math.random() - 0.5);
+                        result.push({
+                            question: askSqrt ? `מהו השורש הריבועי של ${base * base} (√${base * base}) ?` : `כמה שווה ${base}² (${base} בחזקת 2) ?`,
+                            options: options.map(String),
+                            correctIndex: options.indexOf(ans),
+                            explanation: askSqrt ? `כי ${base} × ${base} = ${base * base}.` : `כי ${base} × ${base} = ${ans}.`
+                        });
+                    }
+                    return result;
+                }
+
+                const ops = isMul ? ['×'] : (isDiv ? ['÷'] : ['+', '-', '×', '÷']);
                 for (let i = 0; i < count; i++) {
                     const op = ops[Math.floor(Math.random() * ops.length)];
                     let a, b, ans;
@@ -1141,22 +1235,41 @@
             }
             const container = document.getElementById('modal-qrcode');
             container.innerHTML = '';
-            new QRCode(container, {
-                text: url,
-                width: 180,
-                height: 180,
-                colorDark: '#1e1b4b',
-                colorLight: '#ffffff',
-                correctLevel: QRCode.CorrectLevel.H
-            });
+            try {
+                if (typeof QRCode !== 'undefined') {
+                    new QRCode(container, {
+                        text: url,
+                        width: 200,
+                        height: 200,
+                        colorDark: '#000000',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.H
+                    });
+                } else {
+                    throw new Error('QRCode not loaded');
+                }
+            } catch (e) {
+                const img = document.createElement('img');
+                img.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=000000&data=${encodeURIComponent(url)}`;
+                img.alt = 'QR Code';
+                img.width = 200;
+                img.height = 200;
+                img.className = 'rounded-xl mx-auto';
+                container.appendChild(img);
+            }
         }
 
         function downloadModalQR() {
             const img = document.querySelector('#modal-qrcode img');
             const canvas = document.querySelector('#modal-qrcode canvas');
-            const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
+            let dataUrl = '';
+            if (canvas) {
+                dataUrl = canvas.toDataURL('image/png');
+            } else if (img) {
+                dataUrl = img.src;
+            }
             if (!dataUrl) {
-                showToast('לא נמצאה תמונה להורדה');
+                showToast('לא נמצא ברקוד להורדה');
                 return;
             }
             const link = document.createElement('a');
