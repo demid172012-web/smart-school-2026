@@ -831,56 +831,11 @@
             bubble.appendChild(textEl);
 
             // הוספת כפתורי חיפוש מהירים ב-Google (וב-Google Translate במורה לשפות)
-            if (!isUser && searchQuery) {
-                bubble.appendChild(createGoogleLinks(searchQuery, type));
-            }
-
+            // הוסרו הקישורים החיצוניים לגוגל כדי שהאפליקציה תענה ישירות בתוך הצ'אט
             div.appendChild(bubble);
             container.appendChild(div);
             container.scrollTop = container.scrollHeight;
             return { bubble, textEl };
-        }
-
-        function createGoogleLinks(query, type) {
-            const linksWrap = document.createElement('div');
-            linksWrap.className = 'flex flex-wrap gap-2 pt-2 border-t border-slate-100';
-
-            const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
-            const googleLabels = {
-                he: '🔎 חפש בגוגל',
-                en: '🔎 Search Google',
-                ru: '🔎 Искать в Google',
-                ar: '🔎 ابحث في جوجל',
-                es: '🔎 Buscar en Google'
-            };
-
-            const gLink = document.createElement('a');
-            gLink.href = googleUrl;
-            gLink.target = '_blank';
-            gLink.rel = 'noopener noreferrer';
-            gLink.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition';
-            gLink.textContent = googleLabels[currentLang] || googleLabels.he;
-            linksWrap.appendChild(gLink);
-
-            if (type === 'lang') {
-                const translateUrl = `https://translate.google.com/?sl=auto&tl=${encodeURIComponent(currentLang)}&text=${encodeURIComponent(query)}&op=translate`;
-                const trLabels = {
-                    he: '🌐 פתח ב-Google Translate',
-                    en: '🌐 Open Google Translate',
-                    ru: '🌐 Google Переводчик',
-                    ar: '🌐 ترجمة جوجل',
-                    es: '🌐 Google Traductor'
-                };
-                const tLink = document.createElement('a');
-                tLink.href = translateUrl;
-                tLink.target = '_blank';
-                tLink.rel = 'noopener noreferrer';
-                tLink.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition';
-                tLink.textContent = trLabels[currentLang] || trLabels.he;
-                linksWrap.appendChild(tLink);
-            }
-
-            return linksWrap;
         }
 
         async function sendChat(event, type) {
@@ -892,11 +847,11 @@
             input.value = '';
             appendMessage(type, 'user', userText);
             const thinkingTexts = {
-                he: 'חושב...',
-                en: 'Thinking...',
-                ru: 'Думаю...',
-                ar: 'أفكر...',
-                es: 'Pensando...'
+                he: 'חושב על תשובה מדויקת...',
+                en: 'Thinking carefully...',
+                ru: 'Думаю над точным ответом...',
+                ar: 'أفكر في إجابة دقيقة...',
+                es: 'Pensando en una respuesta exacta...'
             };
             const { bubble, textEl } = appendMessage(type, 'bot', thinkingTexts[currentLang] || thinkingTexts.he);
             const container = document.getElementById(`${type}-messages`);
@@ -907,8 +862,8 @@
             const langNames = { he: 'Hebrew', en: 'English', ru: 'Russian', ar: 'Arabic', es: 'Spanish' };
             const targetLangName = langNames[currentLang] || 'Hebrew';
             const systemInstruction = type === 'tutor'
-                ? `You are an elite, deeply thoughtful, and super clear private tutor — just like Gemini. Think through the problem carefully, remember previous messages in the conversation, break it into logical steps, verify your own answer before writing it, and explain it warmly so any student truly understands. CRITICAL: You MUST ALWAYS reply ONLY in ${targetLangName} (language code "${currentLang}"), even if the user writes in another language. Never use asterisks (*) or markdown bold/bullet symbols. Write clean plain text.`
-                : `You are a world-class private language tutor supporting Hebrew, English, Russian, Arabic, and Spanish. Remember previous messages, give the translation, exact pronunciation tips, and one short natural example sentence. CRITICAL: Always explain and converse ONLY in ${targetLangName} (language code "${currentLang}"). Never use asterisks (*) or markdown symbols. Write clean plain text.`;
+                ? `You are Gemini acting as an elite, deeply thoughtful, and super accurate private tutor. Carefully analyze the question, verify your reasoning and calculations before answering, remember previous messages in the conversation, break complex topics into clear logical steps, and give correct, complete answers directly in the chat. CRITICAL: You MUST ALWAYS reply ONLY in ${targetLangName} (language code "${currentLang}"), even if the user writes in another language. Never tell the user to search Google. Never use asterisks (*) or markdown bold/bullet symbols. Write clean plain text.`
+                : `You are Gemini acting as a world-class private language tutor supporting Hebrew, English, Russian, Arabic, and Spanish. Remember previous messages, provide accurate translations, clear pronunciation tips, and one natural example sentence. CRITICAL: Always explain and converse ONLY in ${targetLangName} (language code "${currentLang}"). Never tell the user to search Google. Never use asterisks (*) or markdown symbols. Write clean plain text.`;
 
             try {
                 const reply = await callGemini(historyToSend, systemInstruction);
@@ -916,13 +871,12 @@
                 textEl.textContent = cleanReply;
                 chatHistories[type].push({ role: 'model', parts: [{ text: cleanReply }] });
             } catch (err) {
-                const fallbackReply = cleanNoStars(generateLocalFallbackReply(userText, type));
-                textEl.textContent = fallbackReply;
                 chatHistories[type].pop();
+                // במצב אופליין: פותר ישירות מהמנוע המובנה ללא חיפוש חיצוני בגוגל
+                const localReply = cleanNoStars(generateLocalFallbackReply(userText, type));
+                textEl.textContent = localReply;
             }
 
-            // הוספת קישורים ישירים לחיפוש התשובה בגוגל / Google Translate
-            bubble.appendChild(createGoogleLinks(userText, type));
             if (container) container.scrollTop = container.scrollHeight;
         }
 
@@ -1009,32 +963,34 @@
                 } catch (e) {}
             }
 
-            // 4. מאגר ידע מורחב לשאלות נפוצות בבית הספר
-            const knowledgeBase = [
-                { keywords: ['פוטוסינתזה', 'photosynthesis'], answer: 'פוטוסינתזה היא התהליך שבו צמחים מייצרים לעצמם מזון (גלוקוז) וחמצן בעזרת אור השמש, מים ופחמן דו-חמצני.' },
-                { keywords: ['שטח משולש', 'triangle area'], answer: 'נוסחת שטח משולש: (בסיס × גובה) חלקי 2.' },
-                { keywords: ['שטח מלבן', 'rectangle area'], answer: 'נוסחת שטח מלבן: אורך × רוחב.' },
-                { keywords: ['שטח עיגול', 'circle area'], answer: 'נוסחת שטח עיגול: π × r² (פאי כפול הרדיוס בריבוע, כאשר π ≈ 3.14).' },
-                { keywords: ['היקף עיגול', 'circumference'], answer: 'נוסחת היקף עיגול: 2 × π × r.' },
-                { keywords: ['פיתגורס', 'pythagoras'], answer: 'משפט פיתגורס למשולש ישר זווית: a² + b² = c² (סכום ריבועי הניצבים שווה לריבוע היתר).' },
-                { keywords: ['סכום זוויות במשולש'], answer: 'סכום הזוויות הפנימיות בכל משולש הוא תמיד 180 מעלות.' },
-                { keywords: ['סכום זוויות במרובע'], answer: 'סכום הזוויות הפנימיות בכל מרובע (ריבוע, מלבן, מקבילית, טרפז) הוא תמיד 360 מעלות.' },
-                { keywords: ['בירת ישראל', 'capital of israel'], answer: 'בירת ישראל היא ירושלים.' },
-                { keywords: ['בירת צרפת', 'paris', 'פריז'], answer: 'בירת צרפת היא פריז.' },
-                { keywords: ['בירת ארצות הברית', 'וושינגטון'], answer: 'בירת ארצות הברית היא וושינגטון די. סי.' },
-                { keywords: ['מלחמת העולם השנייה', 'ww2'], answer: 'מלחמת העולם השנייה התרחשה בין השנים 1939 ל-1945.' },
-                { keywords: ['מלחמת העולם הראשונה', 'ww1'], answer: 'מלחמת העולם הראשונה התרחשה בין השנים 1914 ל-1918.' },
-                { keywords: ['קום המדינה', 'הקמת מדינת ישראל', 'מגילת העצמאות'], answer: 'מדינת ישראל הוקמה בה\' באייר תש"ח (14 במאי 1948) על ידי דוד בן גוריון, שהכריז על מגילת העצמאות בתל אביב.' },
-                { keywords: ['כוח הכבידה', 'gravity', 'גרביטציה'], answer: 'כוח הכבידה (גרביטציה) הוא הכוח שמושך גופים זה לזה, ובעיקר את כל העצמים לכיוון מרכז כדור הארץ. אייזק ניוטון ניסח את חוק הכבידה.' },
-                { keywords: ['מצבי צבירה'], answer: 'שלושת מצבי הצבירה הנפוצים הם: מוצק, נוזל וגז. הם משתנים לפי הטמפרטורה והלחץ.' },
-                { keywords: ['דנא', 'dna'], answer: 'DNA הוא החומר התורשתי שנמצא בתאים של כל היצורים החיים וקובע את התכונות שלהם.' },
-                { keywords: ['אטום', 'atom'], answer: 'אטום הוא היחידה הבסיסית של החומר. הוא מורכב מגרעין (פרוטונים ונויטרונים) ומאלקטרונים שמסתובבים סביבו.' },
-                { keywords: ['רשויות השלטון', 'שלוש רשויות'], answer: 'במדינה דמוקרטית יש 3 רשויות: המחוקקת (הכנסת), המבצעת (הממשלה) והשופטת (בתי המשפט).' },
-                { keywords: ['אנגלית', 'english', 'זמנים'], answer: 'באנגלית יש 3 זמנים בסיסיים: Past (עבר), Present (הווה) ו-Future (עתיד). כתוב לי מילה או משפט ואתרגם/אסביר לך!' }
-            ];
-            for (const item of knowledgeBase) {
-                if (item.keywords.some(kw => lower.includes(kw))) {
-                    return item.answer;
+            // 4. מאגר ידע מורחב לשאלות נפוצות בבית הספר (בעברית — בשפות אחרות המערכת שולפת תשובה חיה מהרשת בשפה שנבחרה)
+            if (currentLang === 'he') {
+                const knowledgeBase = [
+                    { keywords: ['פוטוסינתזה', 'photosynthesis'], answer: 'פוטוסינתזה היא התהליך שבו צמחים מייצרים לעצמם מזון (גלוקוז) וחמצן בעזרת אור השמש, מים ופחמן דו-חמצני.' },
+                    { keywords: ['שטח משולש', 'triangle area'], answer: 'נוסחת שטח משולש: (בסיס × גובה) חלקי 2.' },
+                    { keywords: ['שטח מלבן', 'rectangle area'], answer: 'נוסחת שטח מלבן: אורך × רוחב.' },
+                    { keywords: ['שטח עיגול', 'circle area'], answer: 'נוסחת שטח עיגול: π × r² (פאי כפול הרדיוס בריבוע, כאשר π ≈ 3.14).' },
+                    { keywords: ['היקף עיגול', 'circumference'], answer: 'נוסחת היקף עיגול: 2 × π × r.' },
+                    { keywords: ['פיתגורס', 'pythagoras'], answer: 'משפט פיתגורס למשולש ישר זווית: a² + b² = c² (סכום ריבועי הניצבים שווה לריבוע היתר).' },
+                    { keywords: ['סכום זוויות במשולש'], answer: 'סכום הזוויות הפנימיות בכל משולש הוא תמיד 180 מעלות.' },
+                    { keywords: ['סכום זוויות במרובע'], answer: 'סכום הזוויות הפנימיות בכל מרובע (ריבוע, מלבן, מקבילית, טרפז) הוא תמיד 360 מעלות.' },
+                    { keywords: ['בירת ישראל', 'capital of israel'], answer: 'בירת ישראל היא ירושלים.' },
+                    { keywords: ['בירת צרפת', 'paris', 'פריז'], answer: 'בירת צרפת היא פריז.' },
+                    { keywords: ['בירת ארצות הברית', 'וושינגטון'], answer: 'בירת ארצות הברית היא וושינגטון די. סי.' },
+                    { keywords: ['מלחמת העולם השנייה', 'ww2'], answer: 'מלחמת העולם השנייה התרחשה בין השנים 1939 ל-1945.' },
+                    { keywords: ['מלחמת העולם הראשונה', 'ww1'], answer: 'מלחמת העולם הראשונה התרחשה בין השנים 1914 ל-1918.' },
+                    { keywords: ['קום המדינה', 'הקמת מדינת ישראל', 'מגילת העצמאות'], answer: 'מדינת ישראל הוקמה בה\' באייר תש"ח (14 במאי 1948) על ידי דוד בן גוריון, שהכריז על מגילת העצמאות בתל אביב.' },
+                    { keywords: ['כוח הכבידה', 'gravity', 'גרביטציה'], answer: 'כוח הכבידה (גרביטציה) הוא הכוח שמושך גופים זה לזה, ובעיקר את כל העצמים לכיוון מרכז כדור הארץ. אייזק ניוטון ניסח את חוק הכבידה.' },
+                    { keywords: ['מצבי צבירה'], answer: 'שלושת מצבי הצבירה הנפוצים הם: מוצק, נוזל וגז. הם משתנים לפי הטמפרטורה והלחץ.' },
+                    { keywords: ['דנא', 'dna'], answer: 'DNA הוא החומר התורשתי שנמצא בתאים של כל היצורים החיים וקובע את התכונות שלהם.' },
+                    { keywords: ['אטום', 'atom'], answer: 'אטום הוא היחידה הבסיסית של החומר. הוא מורכב מגרעין (פרוטונים ונויטרונים) ומאלקטרונים שמסתובבים סביבו.' },
+                    { keywords: ['רשויות השלטון', 'שלוש רשויות'], answer: 'במדינה דמוקרטית יש 3 רשויות: המחוקקת (הכנסת), המבצעת (הממשלה) והשופטת (בתי המשפט).' },
+                    { keywords: ['אנגלית', 'english', 'זמנים'], answer: 'באנגלית יש 3 זמנים בסיסיים: Past (עבר), Present (הווה) ו-Future (עתיד). כתוב לי מילה או משפט ואתרגם/אסביר לך!' }
+                ];
+                for (const item of knowledgeBase) {
+                    if (item.keywords.some(kw => lower.includes(kw))) {
+                        return item.answer;
+                    }
                 }
             }
 
@@ -1081,7 +1037,14 @@
                     'friend': 'בעברית: חבר\nברוסית: Друг\nבערבית: صديق\nבספרדית: Amigo'
                 };
                 if (dict[lower]) return dict[lower];
-                return `כדי שאתרגם לך בדיוק במצב אופליין, נסה מילים מהמילון המובנה: שלום, תודה, בבקשה, בית ספר, מורה, ספר, מים, אהבה, חבר.`;
+                const langFallbackHints = {
+                    he: 'כדי שאתרגם לך במצב אופליין, נסה מילים מהמילון המובנה: שלום, תודה, בבקשה, בית ספר, מורה, ספר, מים, אהבה, חבר.',
+                    en: 'To translate offline, try words from the built-in dictionary: hello, thank you, school, book, water, friend.',
+                    ru: 'Для офлайн-перевода попробуй слова из встроенного словаря: hello, thank you, school, book, water, friend.',
+                    ar: 'للترجمة دون اتصال، جرب كلمات من القاموس المدمج: hello, thank you, school, book, water, friend.',
+                    es: 'Para traducir sin conexión, prueba palabras del diccionario integrado: hello, thank you, school, book, water, friend.'
+                };
+                return langFallbackHints[currentLang] || langFallbackHints.he;
             }
 
             // 7. תשובות מגוונות לפי נושא (כדי שלא יחזור על אותו משפט)
